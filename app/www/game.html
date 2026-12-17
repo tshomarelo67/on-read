@@ -549,12 +549,12 @@ function showIntro(){
  const b=chat&&store.get(bestKey());$('oBest').textContent=b?'Your best on this chat: '+b:'';
  $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];parts=[];crashed=0;draw();
 }
-let wave=null,lastGap=0,carRow=0,carPv=1,recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
+let forceAt=6,wave=null,lastGap=0,carRow=0,carPv=1,recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
  piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Letting go of a long one early costs its points. Stray taps or holding on too long break your streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
- race:[['Do','Messages come down the road in rows. Messages with more words are longer containers. Steer into a free lane. Higher difficulty means more lanes and more messages per row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over. Every 150 points day turns to night, and every 300 the season changes.']],
+ race:[['Do','Messages come down the road in rows, and the more words, the longer the container. Steer into a free lane. The open lane keeps moving, so you can’t camp in one.'],['Score','One point for every second you survive. Day turns to night every 30 seconds, and a new season comes every minute.'],['Lose','Hit one and the run is over.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
 let resultsT=0,bestCombo=0,lostT=0;
@@ -575,13 +575,18 @@ function scheduleAlt(m){// returns false when it had to wait (nextT moved), true
  if(MODE==='race'){
   if(!wave){// lanes still taken by long containers stay blocked; while any are on the road, the lane the car escaped into stays open
    const ids=[...Array(L).keys()],busy=new Set(ids.filter(l=>laneFree[l]>nextT)),clear=ids.every(l=>laneFree[l]<=nextT-.35);
-   const open=ids.filter(l=>!busy.has(l)&&(clear||l!==lastGap)).sort(()=>Math.random()-.5),maxK=Math.min(open.length,L-busy.size-1);
+   const due=L>1&&nextT>=forceAt,nb=[lastGap-1,lastGap+1].filter(l=>l>=0&&l<L);
+   if(due){// time to shut the lane the car has been sitting in: block it, with a neighbour lane that has been clear long enough to move into
+    const tg=nb.filter(l=>laneFree[l]<=nextT-.9);
+    if(tg.length&&!busy.has(lastGap)){const target=tg[Math.floor(Math.random()*tg.length)],rest=ids.filter(l=>!busy.has(l)&&l!==lastGap&&l!==target).sort(()=>Math.random()-.5);
+     const extra=Math.floor(Math.random()*(Math.max(0,L-busy.size-2)+1));wave={t:nextT,gap:target,lanes:[lastGap,...rest.slice(0,extra)]}}}
+   if(!wave){const open=ids.filter(l=>!busy.has(l)&&(clear||l!==lastGap)&&!(due&&nb.includes(l))).sort(()=>Math.random()-.5),maxK=Math.min(open.length,L-busy.size-1);
    if(maxK<1){nextT+=.15;return false}
    const lanes=open.slice(0,1+Math.floor(Math.random()*maxK)),free=ids.filter(l=>!busy.has(l)&&!lanes.includes(l));
-   const gap=free.includes(lastGap)?lastGap:free.reduce((g,l)=>Math.abs(l-lastGap)<Math.abs(g-lastGap)?l:g,free[0]);wave={t:nextT,gap,lanes}}
+   const gap=free.includes(lastGap)?lastGap:free.reduce((g,l)=>Math.abs(l-lastGap)<Math.abs(g-lastGap)?l:g,free[0]);wave={t:nextT,gap,lanes}}}
   const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(4,(words-1)*.22):0,ln=wave.lanes.pop();
   notes.push({m,lane:ln,span:1,t:wave.t,dur,hold:0,state:0});laneFree[ln]=wave.t+dur+.25;
-  if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
+  if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);if(wave.gap!==lastGap)forceAt=wave.t+3+Math.random()*5;lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
   return true;
   const span=1;
   recent=recent.filter(r=>r.t>nextT-.6);
@@ -717,7 +722,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;phase=0;prevPhase=0;phaseAt=-99;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;forceAt=3+Math.random()*5;phase=0;prevPhase=0;phaseAt=-99;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
@@ -739,8 +744,9 @@ function step(ts){
   for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
    const pt=n.dur?pOf(n.t+n.dur):p;
    if(p>carPv-.035&&pt<carPv+.02&&Math.abs(carX-c)<n.span/2+.1)return lose(n);
-   if(pt>=carPv+.03){n.state=2;n.keep=now;read++;bump(n.lane);award(mult()+carRow,n.lane+(n.span-1)/2,'',1)}}
-  {const ph=Math.floor(score/150);if(ph!==phase){prevPhase=phase;phase=ph;phaseAt=now;const S=look(ph);fx.push({lane:(L-1)/2,start:now,end:now+1.8,label:S.name+(S.night?' night':' day'),big:1,noRing:1})}}
+   if(pt>=carPv+.03){n.state=2;n.keep=now;read++;bump(n.lane)}}
+  if(Math.floor(now)!==score){score=Math.floor(now);hud()}
+  {const ph=Math.floor(now/30);if(ph!==phase){prevPhase=phase;phase=ph;phaseAt=now;const S=look(ph);fx.push({lane:(L-1)/2,start:now,end:now+1.8,label:S.name+(S.night?' night':' day'),big:1,noRing:1})}}
   notes=notes.filter(n=>n.state<2&&pOf(n.t+(n.dur||0))<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
