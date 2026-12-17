@@ -65,6 +65,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
 .kb{min-width:44px;min-height:44px;padding:6px 10px;border-radius:10px;background:#2e1640;color:#fbeef6;font-weight:800}
 .kb.wait{background:var(--sun);color:#1c0b22}
 button.mini{min-height:36px;padding:4px 14px;font-size:14px}
+#quip{margin:-4px 0 8px;color:#ffb3a1;font-style:italic;font-size:15px;min-height:1.5em}
+#quip.in{animation:quip .35s ease-out}@keyframes quip{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){#quip.in{animation:none}}
 #err{color:#ff9d8a;font-size:14px;margin:8px 0 0}
 #count{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(96px,22vw,160px)/1 Rubik,sans-serif;color:var(--sun);text-shadow:0 8px 0 #0006;pointer-events:none}
 #count.pop{animation:pop .75s ease-out}
@@ -168,6 +171,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   </section>
   <section>
    <h3>Game settings</h3>
+   <p id="quip" aria-live="polite"></p>
    <label class="set" for="spd"><span>Speed</span><b id="spdv">2</b></label>
    <input type="range" id="spd" min="1" max="5" step="1" value="2">
    <div class="ticks"><span>1 relaxed</span><span>5 frantic</span></div>
@@ -493,6 +497,10 @@ const HOW={
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
 let resultsT=0,bestCombo=0,lostT=0;
+const QUIPS=['Control the few things you still can.','Adjust your preferences. Lower your expectations.','Where your input actually matters.','The only place you’re in control.','Change everything except their mind.','Fix what can still be fixed.','Because you clearly have a type.','Manage your issues. Some of them.','At least something responds to your touch.','Configure your emotional damage.','Adjust your standards accordingly.','Where commitment is optional and changes are reversible.','Personalise your poor decisions.','Your first healthy attempt at setting boundaries.','Unfortunately, disabling feelings is a premium feature.','Change yourself. Apparently, that was the problem.','Restore defaults. If only life were this simple.','Unlike them, we respect your preferences.','Finally, some emotional control.'];
+let quipBag=[],quipLast='';
+function nextQuip(){if(!quipBag.length){quipBag=QUIPS.slice();for(let i=quipBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[quipBag[i],quipBag[j]]=[quipBag[j],quipBag[i]]}if(quipBag[quipBag.length-1]===quipLast)quipBag.unshift(quipBag.pop())}
+ quipLast=quipBag.pop();const q=$('quip');if(!q)return;q.textContent=quipLast;q.classList.remove('in');void q.offsetWidth;q.classList.add('in')}
 function clearPending(){if(resultsT){clearTimeout(resultsT);resultsT=0}}
 function showOver(){const o=$('over');o.hidden=false;o.classList.remove('in');void o.offsetWidth;o.classList.add('in')}
 function bump(lane){combo++;if(combo>bestCombo)bestCombo=combo;if(combo%8===0&&combo<=32){fx.push({lane,start:now,end:now+.9,label:'x'+mult()+' streak!',big:1,noRing:1});pop($('mult'),1.35)}}
@@ -639,7 +647,7 @@ function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
  recent=[];parts=[];crashed=0;car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
- t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();
+ t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
 const WIN=.2;
 let lastTs=0;
@@ -713,7 +721,7 @@ board.addEventListener('pointerup',e=>{if(!swipe||running||counting)return;const
 function move(d){const c=car;car=Math.max(0,Math.min(L-1,car+d));if(c!==car&&eng)eng.rev()}
 function goMode(m){if(running||counting||paused||resultsT||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
  b.classList.remove('slide-l','slide-r');void b.offsetWidth;b.classList.add(d>0?'slide-r':'slide-l');
- MODE=m;store.set('pr-mode',m);applySettings();showIntro()}
+ MODE=m;store.set('pr-mode',m);applySettings();showIntro();nextQuip()}
 function shiftMode(d){goMode(MODES[MODES.indexOf(MODE)+d])}
 for(const ev of['pointerup','pointercancel','lostpointercapture'])board.addEventListener(ev,e=>{if(!ptr.has(e.pointerId))return;if(MODE==='shoot'){ptr.delete(e.pointerId);return}const l=ptr.get(e.pointerId);ptr.delete(e.pointerId);release(l)});
 board.addEventListener('contextmenu',e=>e.preventDefault());
@@ -925,7 +933,7 @@ function readHash(){
 }
 addEventListener('hashchange',readHash);
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)goMode(b.dataset.m);else shiftMode(b.id==='mNext'?1:-1)});
-function boot(){$('snd').checked=SOUND;$('snd').addEventListener('change',e=>{SOUND=e.target.checked;store.set('pr-sound',SOUND?'1':'0');if(SOUND){audio();if(running)engineStart()}else engineStop()});applySettings();readHash();renderList();showIntro()}
+function boot(){$('snd').checked=SOUND;$('snd').addEventListener('change',e=>{SOUND=e.target.checked;store.set('pr-sound',SOUND?'1':'0');if(SOUND){audio();if(running)engineStart()}else engineStop()});applySettings();readHash();renderList();showIntro();nextQuip()}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
