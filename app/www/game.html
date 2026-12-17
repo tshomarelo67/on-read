@@ -681,7 +681,7 @@ function engineStart(){engineStop();if(!SOUND||!ac||MODE==='piano')return;
   eng={out,all,set(r){bp.frequency.setTargetAtTime(600+250*r,ac.currentTime,.4)},rev(){}};
  }}catch(e){eng=null}
 }
-function engineStop(){if(!eng)return;const e=eng;eng=null;try{const u=ac.currentTime;e.out.gain.cancelScheduledValues(u);e.out.gain.setValueAtTime(e.out.gain.value,u);e.out.gain.linearRampToValueAtTime(0,u+.2);e.all.forEach(o=>o.stop(u+.25))}catch(_){}}
+function engineStop(){stopLaunch();if(!eng)return;const e=eng;eng=null;try{const u=ac.currentTime;e.out.gain.cancelScheduledValues(u);e.out.gain.setValueAtTime(e.out.gain.value,u);e.out.gain.linearRampToValueAtTime(0,u+.2);e.all.forEach(o=>o.stop(u+.25))}catch(_){}}
 function laser(){if(!SOUND||!ac)return;try{const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.setValueAtTime(1500,t);o.frequency.exponentialRampToValueAtTime(240,t+.08);
  g.gain.setValueAtTime(.03,t);g.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.1)}catch(e){}}
 function boomS(big){if(!SOUND||!ac)return;try{const t=ac.currentTime,d=big?1.6:.5;
@@ -716,9 +716,40 @@ function start(){
  $('over').hidden=true;$('quit').hidden=true;notes=[];fx=[];lost=null;score=0;combo=0;hud();draw();
  countdown(begin);
 }
+// ---- Dodge launch: revs held on the limiter during 3-2-1, then a launch through the gears and a long fly-by ----
+let lc=null,flyV=null;
+function sixVoice(gain){// high-revving flat-six rasp: saw + square sub + an octave, through a grainy shaper and a peaky lowpass
+ const t=ac.currentTime,out=ac.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(gain,t+.25);out.connect(ac.destination);
+ const ws=ac.createWaveShaper(),cv2=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cv2[i]=Math.tanh(2.6*x)}ws.curve=cv2;
+ const lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=5;lp.frequency.value=700;const lim=ac.createGain();lim.gain.value=1;
+ const o1=ac.createOscillator(),o2=ac.createOscillator(),o3=ac.createOscillator(),g1=ac.createGain(),g2=ac.createGain(),g3=ac.createGain();
+ o1.type='sawtooth';o2.type='square';o3.type='sawtooth';o3.detune.value=7;g1.gain.value=.55;g2.gain.value=.35;g3.gain.value=.22;
+ o1.connect(g1);o2.connect(g2);o3.connect(g3);[g1,g2,g3].forEach(g=>g.connect(ws));ws.connect(lp);lp.connect(lim);lim.connect(out);
+ const os=[o1,o2,o3];os.forEach(o=>o.start(t));
+ const f=(v,u,k)=>{o1.frequency.setTargetAtTime(v,u,k);o2.frequency.setTargetAtTime(v/2,u,k);o3.frequency.setTargetAtTime(v*2,u,k);lp.frequency.setTargetAtTime(500+v*3,u,k)};
+ f(60,t,.01);
+ return {out,lim,os,f,end(u){os.forEach(o=>{try{o.stop(u)}catch(e){}})},cut(){try{const u=ac.currentTime;out.gain.cancelScheduledValues(u);out.gain.setValueAtTime(out.gain.value,u);out.gain.linearRampToValueAtTime(0,u+.15);os.forEach(o=>{try{o.stop(u+.2)}catch(e){}})}catch(e){}}}}
+function popS(u,vol){try{const n=ac.createBufferSource();n.buffer=noise();const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900+Math.random()*900;bp.Q.value=1.2;const g=ac.createGain();g.gain.setValueAtTime(vol,u);g.gain.exponentialRampToValueAtTime(.001,u+.05);n.connect(bp);bp.connect(g);g.connect(ac.destination);n.start(u,Math.random());n.stop(u+.06)}catch(e){}}
+function stopLaunch(){if(lc){lc.cut();lc=null}if(flyV){flyV.cut();flyV=null}}
+function launchControl(){stopLaunch();if(!SOUND||!ac||MODE!=='race')return;try{
+ const v=sixVoice(.2),t=ac.currentTime;v.f(110,t+.05,.08);v.f(230,t+.45,.18);// blip, then held near the limiter
+ for(let u=t+.75;u<t+5;u+=.08+Math.random()*.03){v.lim.gain.setValueAtTime(1,u);v.lim.gain.setValueAtTime(.3,u+.04);v.f(222+Math.random()*16,u,.012);if(Math.random()<.18)popS(u+.04,.12)}
+ v.out.gain.setTargetAtTime(0,t+5,.2);v.end(t+6);lc=v}catch(e){lc=null}}
+function launchGo(my){const v=lc;lc=null;if(!v||!SOUND||!ac){engineStart();return}try{
+ const t=ac.currentTime;v.lim.gain.cancelScheduledValues(t);v.lim.gain.setValueAtTime(1,t);v.os.forEach(o=>o.frequency.cancelScheduledValues(t));v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(.2,t);
+ // clutch drop, first gear, shift, second gear, shift, third
+ v.f(185,t,.03);v.f(440,t+.12,.42);popS(t+1.25,.2);v.f(300,t+1.25,.025);v.f(480,t+1.33,.55);popS(t+2.75,.2);v.f(340,t+2.75,.025);v.f(510,t+2.83,.5);
+ v.out.gain.setTargetAtTime(.26,t+.1,.4);
+ // fly-by: it swells as it passes, the pitch drops (Doppler), then it fades away with a rush of air
+ v.out.gain.setTargetAtTime(.36,t+3.5,.18);v.f(350,t+3.95,.3);v.out.gain.setTargetAtTime(0,t+4.15,.38);v.end(t+6);
+ const n=ac.createBufferSource();n.buffer=noise();n.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=.9;bp.frequency.setValueAtTime(2600,t+3.2);bp.frequency.exponentialRampToValueAtTime(500,t+5);
+ const ng=ac.createGain();ng.gain.setValueAtTime(0,t);ng.gain.setValueAtTime(0,t+3.2);ng.gain.linearRampToValueAtTime(.22,t+3.9);ng.gain.exponentialRampToValueAtTime(.001,t+5.2);n.connect(bp);bp.connect(ng);ng.connect(ac.destination);n.start(t);n.stop(t+5.3);
+ flyV=v;
+ setTimeout(()=>{if(my!==cdGen||!running)return;flyV=null;engineStart()},4000)}catch(e){engineStart()}}
+function goEngine(){if(MODE==='race'&&lc)launchGo(cdGen);else engineStart()}
 let cdGen=0;
 function countdown(then){
- counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;
+ counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race')launchControl();
  const tick=()=>{if(!counting||my!==cdGen)return;if(k===0){c.textContent='Go';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>{if(my!==cdGen)return;c.hidden=true;if(counting){counting=false;then()}},400);return}
   c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
  tick();
@@ -735,14 +766,14 @@ function pause(){
 }
 function resume(){
  if(!paused||counting)return;audio();$('over').hidden=true;$('quit').hidden=true;
- countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step);engineStart()});
+ countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step);goEngine()});
 }
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
  recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;landKey=-1;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
- t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
+ t0=performance.now();now=0;raf=requestAnimationFrame(step);goEngine();nextQuip();
 }
 const WIN=.2,HOLD_GRACE=.3;
 function skimmed(n){// let go before the message was fully read: lose what it was worth, streak gone
