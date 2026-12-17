@@ -735,7 +735,7 @@ function stopLaunch(){if(lc){lc.cut();lc=null}if(flyV){flyV.cut();flyV=null}}
 function launchControl(){stopLaunch();if(!SOUND||!ac||MODE!=='race')return;try{
  const v=sixVoice(.2),t=ac.currentTime;v.f(300,t,.02);v.f(350,t+.25,.1);v.f(412,t+.5,.12);// blip, then held near the limiter
  for(let u=t+.75;u<t+5;u+=.08+Math.random()*.03){v.lim.gain.setValueAtTime(1,u);v.lim.gain.setValueAtTime(.45,u+.04);v.f(400+Math.random()*20,u,.012);if(Math.random()<.15)popS(u+.04,.1)}
- v.out.gain.setTargetAtTime(0,t+5,.2);v.end(t+6);lc=v}catch(e){lc=null}}
+ lc=v;setTimeout(()=>{if(lc===v){v.cut();lc=null}},6500)}catch(e){lc=null}}
 function launchGo(my){const v=lc;lc=null;if(!v||!SOUND||!ac){engineStart();return}
  try{
  const t=ac.currentTime;v.lim.gain.cancelScheduledValues(t);v.lim.gain.setValueAtTime(1,t);v.os.forEach(o=>o.frequency.cancelScheduledValues(t));v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(.2,t);
@@ -752,7 +752,7 @@ function cruise(v,start){let cur=start,gs=ac.currentTime,prev=0;
 function goEngine(){if(MODE==='race'&&lc)launchGo(cdGen);else engineStart()}
 let cdGen=0;
 function countdown(then){
- counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused)launchControl();
+ counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused){crashed=0;parts=[];lost=null;car=carX=Math.floor((L-1)/2);carPv=1;carRow=0;draw();launchControl()}
  const tick=()=>{if(!counting||my!==cdGen)return;if(k===0){c.textContent='Go';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>{if(my!==cdGen)return;c.hidden=true;if(counting){counting=false;then()}},400);return}
   c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
  tick();
