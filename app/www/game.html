@@ -492,7 +492,7 @@ let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
- piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Stray taps break the streak.'],['Lose','Miss one, or let go of a long one before it’s fully read, and you’ve left them on read. Run over.']],
+ piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Stray taps, or holding on after a message ends, break the streak.'],['Lose','Miss one, or let go of a long one before it’s fully read, and you’ve left them on read. Run over.']],
  race:[['Do','Switch lanes to dodge every message. Long ones block two lanes.'],['Score','Points for every message you dodge. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Hit one and the run is over.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
@@ -649,7 +649,10 @@ function begin(){
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
-const WIN=.2;
+const WIN=.2,HOLD_GRACE=.3;
+function overheld(n){// kept holding after the message ended: no points, streak gone
+ n.state=2;n.keep=now+.05;if(held[n.lane]===n)held[n.lane]=null;if(n.stopV){n.stopV();n.stopV=null}
+ read++;breakStreak();hud();fx.push({lane:n.lane,start:now,end:now+.7,label:'Held too long',pts:0,empty:1})}
 let lastTs=0;
 function step(ts){
  const dt=lastTs?Math.min(.05,(ts-lastTs)/1000):0;lastTs=ts;
@@ -675,7 +678,8 @@ function step(ts){
   draw();raf=requestAnimationFrame(step);return}
  for(const n of notes){
   if(n.state===0&&now>n.t+WIN){return lose(n,'miss')}
-  if(n.state===1&&now>=n.t+n.hold){finish(n,1)}
+  if(n.state===1&&now>=n.t+n.hold&&!n.cue){n.cue=1;fx.push({lane:n.lane,start:now,end:now+.4,label:'Let go',noRing:1})}
+  if(n.state===1&&now>n.t+n.hold+HOLD_GRACE)overheld(n)
  }
  notes=notes.filter(n=>n.state<2||n.keep>now);
  fx=fx.filter(f=>f.end>now);
@@ -700,7 +704,7 @@ function press(lane){
 function release(lane){
  const n=held[lane];if(!running||!n)return;held[lane]=null;
  const end=n.t+n.hold;
- if(now>=end-.15)finish(n,1);else{n.state=2;if(n.stopV){n.stopV();n.stopV=null}n.skim=1;lose(n)}
+ if(now>end+HOLD_GRACE)overheld(n);else if(now>=end-.15)finish(n,1);else{n.state=2;if(n.stopV){n.stopV();n.stopV=null}n.skim=1;lose(n)}
 }
 // pointer + keys
 const ptr=new Map();
@@ -877,8 +881,8 @@ function draw(){
   cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineWidth=4;cx.strokeStyle='#1c0b22';cx.lineJoin='round';
   if(f.big){const sc=RM.matches?1:1+.25*Math.max(0,1-k*4);cx.font=`800 ${Math.round(26*sc)}px Rubik,sans-serif`;cx.strokeText(f.label,W/2,H*.32-rise);cx.fillStyle='#ffd23f';cx.fillText(f.label,W/2,H*.32-rise)}
   else{let ly=y0-44-rise;
-   if(f.label){cx.font='800 15px Rubik,sans-serif';cx.fillStyle=/Perfect/.test(f.label)?'#ffd23f':/Cut/.test(f.label)?'#ff9d8a':'#ffffff';cx.strokeText(f.label,x,ly);cx.fillText(f.label,x,ly);ly-=18}
-   if(f.pts){cx.font='800 18px Rubik,sans-serif';cx.fillStyle='#ffffff';cx.strokeText('+'+f.pts,x,ly);cx.fillText('+'+f.pts,x,ly)}}
+   if(f.label){cx.font='800 15px Rubik,sans-serif';cx.fillStyle=/Perfect/.test(f.label)?'#ffd23f':/Cut|Held|Let/.test(f.label)?'#ff9d8a':'#ffffff';cx.strokeText(f.label,x,ly);cx.fillText(f.label,x,ly);ly-=18}
+   if(f.pts>0){cx.font='800 18px Rubik,sans-serif';cx.fillStyle='#ffffff';cx.strokeText('+'+f.pts,x,ly);cx.fillText('+'+f.pts,x,ly)}}
   cx.textAlign='left';cx.globalAlpha=1}
 }
 function lose(n){
