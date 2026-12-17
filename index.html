@@ -916,7 +916,8 @@ function carBody(w,h,nl){
   if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';const hg=cx.createRadialGradient(sx*w*.27,-h*.44,0,sx*w*.27,-h*.44,w*.35);hg.addColorStop(0,`rgba(255,250,225,${.8*nl})`);hg.addColorStop(1,'rgba(255,250,225,0)');cx.fillStyle=hg;cx.beginPath();cx.arc(sx*w*.27,-h*.44,w*.35,0,7);cx.fill();cx.restore()}}
 }
 function drawCar(g){// track car seen from behind: drawn flat, then tapered so the back is wider than the nose
- const {x,y,w,h}=carPos(g),nl=carNf,ang=running?(car-carX)*.25:0;
+ const {x,y,w,h}=carPos(g),nl=carNf,cp=running||lost?carPv:1,cl=running||lost?carX:(L-1)/2,q1=proj(cp),q0=proj(cp-.06),
+  laneAng=Math.atan2(laneX(cl,q0.s)-laneX(cl,q1.s),q1.y-q0.y),ang=laneAng+(running?(car-carX)*.25:0);// point the car along its lane, which leans toward the middle
  cx.save();cx.translate(x,y);cx.rotate(ang);
  // headlight beams on the road at night
  if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';for(const sx of [-1,1]){const bx=sx*w*.27,by=-h*.44,len=h*2.4,gb=cx.createLinearGradient(0,by,0,by-len);gb.addColorStop(0,`rgba(255,246,210,${.5*nl})`);gb.addColorStop(1,'rgba(255,246,210,0)');cx.fillStyle=gb;cx.beginPath();cx.moveTo(bx-w*.07,by);cx.lineTo(bx+w*.07,by);cx.lineTo(bx+sx*w*.35+w*.4,by-len);cx.lineTo(bx+sx*w*.35-w*.4,by-len);cx.fill()}cx.restore()}
