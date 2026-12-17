@@ -536,10 +536,11 @@ function proj(p){// p: 0 at horizon .. 1 at hit line (can exceed 1)
  const z=(1-p)*ZMAX,s=1/(1+z),s0=1/(1+ZMAX),k=(s-s0)/(1-s0);const g=geo();
  return {s,y:g.vy+(g.hy-g.vy)*k}}
 let curv=0;const bend={a:0,b:0,t0:0,d:1};
-function bendAt(s){if(MODE!=='race'||!curv)return 0;const s0=1/(1+ZMAX),d=Math.max(0,Math.min(1,(s-s0)/(1-s0)));return curv*W*.42*(1-d)**2}
-function bendTick(){// a new bend every 3-10 s: left, right or straight, eased in over the first part
- if(now>=bend.t0+bend.d){bend.a=curv;bend.t0=now;bend.d=3+Math.random()*7;bend.b=Math.random()<.25?0:(Math.random()<.5?-1:1)*(.35+Math.random()*.65)}
- const u=Math.min(1,(now-bend.t0)/(bend.d*.45)),e=u*u*(3-2*u);curv=bend.a+(bend.b-bend.a)*e}
+function bendAt(s){if(MODE!=='race'||!curv)return 0;const z=Math.max(0,1/s-1);return curv*W*.42*(z*z/(1+z))/(ZMAX*ZMAX/(1+ZMAX))}
+function bendTick(){// one bend lasts 3 s (in, hold, out), then a long straight of 8-16 s before the next one
+ if(now<bend.t0){curv=0;return}
+ const u=(now-bend.t0)/3;if(u>=1){curv=0;bend.t0=now+8+Math.random()*8;bend.b=(Math.random()<.5?-1:1)*(.45+Math.random()*.55);return}
+ curv=bend.b*Math.sin(Math.PI*u)**2}
 function laneX(l,s){const g=geo();return g.cxm+(l-(L-1)/2)*g.lw*s+bendAt(s)}
 function approach(){const f=sf(),k=MODE==='shoot'?1.7:MODE==='race'?1.15:1;return k*Math.max(.95/f,(2.3-chat.intensity*.35)/f-now*.012*f*.6-lap*.15)}
 function pOf(t){return 1-(t-now)/approach()}
@@ -783,7 +784,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;if(MODE!=='race')landKey=-1;curv=0;bend.a=bend.b=0;bend.t0=0;bend.d=2.5;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;if(MODE!=='race')landKey=-1;curv=0;bend.t0=5+Math.random()*5;bend.b=(Math.random()<.5?-1:1)*(.45+Math.random()*.55);carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);goEngine();nextQuip();
 }
@@ -1002,7 +1003,7 @@ function carBody(w,h,nl,sv){
 }
 function drawCar(g){// track car seen from behind: leans with its lane but keeps its back level, tapered and with its side showing
  const {x,y,w,h}=carPos(g),nl=carNf,cp=running||lost?carPv:1,cl=running||lost?carX:(L-1)/2,q1=proj(cp),q0=proj(cp-.06),
-  laneAng=Math.atan2(laneX(cl,q0.s)-laneX(cl,q1.s),q1.y-q0.y),ang=laneAng+(running?(car-carX)*.25:0),shear=-Math.tan(ang),
+  laneAng=Math.atan2(laneX(cl,q0.s)-laneX(cl,q1.s),q1.y-q0.y),ang=laneAng+(running?(car-carX)*.25+curv*.22:0),shear=-Math.tan(ang),
   sv=Math.max(-1,Math.min(1,(cl-(L-1)/2)/Math.max(1,(L-1)/2)));
  const Tn=performance.now(),twitch=burn.on&&counting&&!RM.matches,jx=twitch?Math.sin(Tn*.07)*w*.025:0,wig=twitch?Math.sin(Tn*.011)*.06:0;
  burnFx(x,y,w,h,0);
@@ -1191,7 +1192,7 @@ function drawHighway(g){
  cx.fillStyle='rgba(0,0,0,.05)';for(let d=-1;d<pb/.08+1;d++){const p0=((d*.08+flow0)%.08+.08)%.08+d*.08;if(p0<0||p0>pb)continue;if(Math.round((p0-flow0)/.08)&1)continue;const a=proj(p0),b=proj(Math.min(pb,p0+.04));cx.fillRect(0,a.y,W,b.y-a.y+.5)}
  landLayer(A,kl<1?1:0,sp=>{drawSide(sp,g,pb,ed,flow0,nf,far.y);drawProps(sp,pb,ed,flow0,nf,si)});landLayer(B,kl,sp=>{drawSide(sp,g,pb,ed,flow0,nf,far.y);drawProps(sp,pb,ed,flow0,nf,si)});
  const road=cx.createLinearGradient(0,far.y,0,H);road.addColorStop(0,'#6b6b78');road.addColorStop(.2,'#3d3d47');road.addColorStop(1,'#2a2a31');
- const rp=[];for(let p=0;p<pb;p+=.04)rp.push(p);rp.push(pb);
+ const rp=[];for(let p=0;p<pb;p+=p<.5?.02:.05)rp.push(p);rp.push(pb);
  cx.fillStyle=road;cx.beginPath();rp.forEach((p,i)=>{const q=proj(p);cx[i?'lineTo':'moveTo'](laneX(-.5-ed,q.s),q.y)});for(let i=rp.length-1;i>=0;i--){const q=proj(rp[i]);cx.lineTo(laneX(L-.5+ed,q.s),q.y)}cx.fill();
  const quad=(l0,l1,p0,p1)=>{const a=proj(p0),b=proj(p1);cx.beginPath();cx.moveTo(laneX(l0,a.s),a.y);cx.lineTo(laneX(l1,a.s),a.y);cx.lineTo(laneX(l1,b.s),b.y);cx.lineTo(laneX(l0,b.s),b.y);cx.fill()};
  cx.fillStyle='#f4f4f4';for(let i=1;i<rp.length;i++){quad(-.5-.04,-.5+.02,rp[i-1],rp[i]+.002);quad(L-.5-.02,L-.5+.04,rp[i-1],rp[i]+.002)}
@@ -1287,11 +1288,13 @@ function draw(){
   if(n.dur){// shipping-container body from the near end back up the road
    const tp=proj(Math.max(-.02,Math.min(pOf(n.t+n.dur),ph))),hw=g.lw*.45,ht=g.lw*.32;
    if(tp.y<hp.y){const xl0=laneX(n.lane,hp.s)-hw*hp.s,xr0=laneX(n.lane,hp.s)+hw*hp.s,xl1=laneX(n.lane,tp.s)-hw*tp.s,xr1=laneX(n.lane,tp.s)+hw*tp.s,u0=ht*hp.s,u1=ht*tp.s;
-    cx.fillStyle='#0005';cx.beginPath();cx.moveTo(xl0+4*hp.s,hp.y+6*hp.s);cx.lineTo(xl1+4*tp.s,tp.y+6*tp.s);cx.lineTo(xr1+4*tp.s,tp.y+6*tp.s);cx.lineTo(xr0+4*hp.s,hp.y+6*hp.s);cx.fill();
-    {const side=n.lane<(L-1)/2?1:-1,a0=side>0?xr0:xl0,a1=side>0?xr1:xl1;// visible side wall, darker
-     cx.fillStyle=col;cx.beginPath();cx.moveTo(a0,hp.y-u0);cx.lineTo(a1,tp.y-u1);cx.lineTo(a1,tp.y);cx.lineTo(a0,hp.y);cx.fill();cx.fillStyle='#1c0b2266';cx.fill()}
-    cx.fillStyle=col;cx.beginPath();cx.moveTo(xl0,hp.y-u0);cx.lineTo(xl1,tp.y-u1);cx.lineTo(xr1,tp.y-u1);cx.lineTo(xr0,hp.y-u0);cx.fill();
-    cx.fillStyle='#ffffff40';cx.beginPath();cx.moveTo(xl0,hp.y-u0);cx.lineTo(xl1,tp.y-u1);cx.lineTo(xr1,tp.y-u1);cx.lineTo(xr0,hp.y-u0);cx.fill();
+    const p0=ph,p1=Math.max(-.02,Math.min(pOf(n.t+n.dur),ph)),K=10,S=[...Array(K+1)].map((_,i)=>{const pp=p0+(p1-p0)*i/K,q=proj(pp),xc=laneX(n.lane,q.s);return {y:q.y,l:xc-hw*q.s,r:xc+hw*q.s,u:ht*q.s,s:q.s}}),R=[...S].reverse();
+    const poly=(fa,fb)=>{cx.beginPath();S.forEach((v,i)=>{const [x,y]=fa(v);cx[i?'lineTo':'moveTo'](x,y)});R.forEach(v=>{const [x,y]=fb(v);cx.lineTo(x,y)});cx.fill()};
+    cx.fillStyle='#0005';poly(v=>[v.l+4*v.s,v.y+6*v.s],v=>[v.r+4*v.s,v.y+6*v.s]);
+    {const side=n.lane<(L-1)/2?1:-1,e=v=>side>0?v.r:v.l;// visible side wall, darker
+     cx.fillStyle=col;poly(v=>[e(v),v.y-v.u],v=>[e(v),v.y]);cx.fillStyle='#1c0b2266';poly(v=>[e(v),v.y-v.u],v=>[e(v),v.y])}
+    cx.fillStyle=col;poly(v=>[v.l,v.y-v.u],v=>[v.r,v.y-v.u]);
+    cx.fillStyle='#ffffff40';poly(v=>[v.l,v.y-v.u],v=>[v.r,v.y-v.u]);
     cx.strokeStyle='#1c0b2240';cx.lineWidth=1;const steps=Math.max(2,Math.round(n.dur*10));
     for(let i=1;i<steps;i++){const q=proj(pOf(n.t+n.dur*i/steps));if(q.y>=hp.y||q.y<=tp.y)continue;cx.beginPath();cx.moveTo(laneX(n.lane,q.s)-hw*q.s,q.y-ht*q.s);cx.lineTo(laneX(n.lane,q.s)+hw*q.s,q.y-ht*q.s);cx.stroke()}
     cx.fillStyle=col;cx.beginPath();cx.moveTo(xl1,tp.y-u1);cx.lineTo(xr1,tp.y-u1);cx.lineTo(xr1,tp.y);cx.lineTo(xl1,tp.y);cx.fill()}
