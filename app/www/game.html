@@ -734,12 +734,15 @@ function popS(u,vol){try{const n=ac.createBufferSource();n.buffer=noise();const 
 function stopLaunch(){if(lc){lc.cut();lc=null}if(flyV){flyV.cut();flyV=null}}
 function launchControl(){stopLaunch();if(!SOUND||!ac||MODE!=='race')return;try{
  const v=sixVoice(.2),t=ac.currentTime;v.f(300,t,.02);v.f(350,t+.25,.1);v.f(412,t+.5,.12);// blip, then held near the limiter
+ {const n=ac.createBufferSource();n.buffer=noise();n.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2300;bp.Q.value=6;const sg=ac.createGain();sg.gain.setValueAtTime(0,t);sg.gain.linearRampToValueAtTime(.55,t+.7);n.connect(bp);bp.connect(sg);sg.connect(v.out);n.start(t);
+  for(let u=t+.7;u<t+5;u+=.12)bp.frequency.setValueAtTime(1900+Math.random()*800,u);v.sq={n,sg};const oc=v.cut;v.cut=()=>{oc();try{n.stop(ac.currentTime+.2)}catch(e){}}}
  for(let u=t+.75;u<t+5;u+=.08+Math.random()*.03){v.lim.gain.setValueAtTime(1,u);v.lim.gain.setValueAtTime(.45,u+.04);v.f(400+Math.random()*20,u,.012);if(Math.random()<.15)popS(u+.04,.1)}
  lc=v;setTimeout(()=>{if(lc===v){v.cut();lc=null}},6500)}catch(e){lc=null}}
 function launchGo(my){const v=lc;lc=null;if(!v||!SOUND||!ac){engineStart();return}
  try{
  const t=ac.currentTime;v.lim.gain.cancelScheduledValues(t);v.lim.gain.setValueAtTime(1,t);v.os.forEach(o=>o.frequency.cancelScheduledValues(t));v.out.gain.cancelScheduledValues(t);v.out.gain.setValueAtTime(.2,t);
  // modelled on the recording's pitch: launch dip to ~312 Hz, first gear to ~400 in 1.5 s, shift to ~290, second gear to ~388 by 5.5 s, shift to ~312, third gear to ~345 by 8.5 s
+ if(v.sq){v.sq.sg.gain.cancelScheduledValues(t);v.sq.sg.gain.setValueAtTime(.55,t);v.sq.sg.gain.setTargetAtTime(0,t+.35,.2);try{v.sq.n.stop(t+1.6)}catch(e){}}
  v.f(312,t,.03);v.f(400,t+.08,.5);popS(t+1.75,.18);v.f(290,t+1.75,.025);v.f(388,t+1.85,1.2);popS(t+5.75,.18);v.f(312,t+5.75,.025);v.f(345,t+5.85,1);
  v.out.gain.setTargetAtTime(.24,t+.05,.3);
  flyV=v;
@@ -752,7 +755,7 @@ function cruise(v,start){let cur=start,gs=ac.currentTime,prev=0;
 function goEngine(){if(MODE==='race'&&lc)launchGo(cdGen);else engineStart()}
 let cdGen=0;
 function countdown(then){
- counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused){crashed=0;parts=[];lost=null;car=carX=Math.floor((L-1)/2);carPv=1;carRow=0;draw();launchControl()}
+ counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused){crashed=0;parts=[];lost=null;car=carX=Math.floor((L-1)/2);carPv=1;carRow=0;phase=0;prevPhase=0;phaseAt=-99;landKey=-1;burnStart();draw();launchControl()}
  const tick=()=>{if(!counting||my!==cdGen)return;if(k===0){c.textContent='Go';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>{if(my!==cdGen)return;c.hidden=true;if(counting){counting=false;then()}},400);return}
   c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
  tick();
@@ -774,7 +777,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;landKey=-1;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;if(MODE!=='race')landKey=-1;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);goEngine();nextQuip();
 }
@@ -914,6 +917,23 @@ function doodles(ink){
  return patCache[ink]=cx.createPattern(c,'repeat');
 }
 function carPos(g){const q=proj(running||lost?carPv:1),w=Math.min(g.lw*.55,64)*(.55+.45*q.s),h=w*1.5;return {x:laneX(running||lost?carX:(L-1)/2,q.s),y:q.y-h*.35,w,h}}
+// ---- burnout during the countdown: wheelspin smoke, rubber marks, a twitching car; on Go it all gets left behind ----
+const burn={on:0,since:0,end:0,smoke:[],last:0,mark:null};
+function burnStart(){burn.on=1;burn.since=performance.now();burn.end=0;burn.smoke=[];burn.last=0;burn.mark=null;
+ const loop=()=>{if(!burn.on||running)return;if(!counting){burn.on=0;draw();return}draw();requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+function burnFx(x,y,w,h,phase){// phase 0: before the car (marks), 1: after the car (smoke)
+ if(!burn.on||MODE!=='race')return;const T=performance.now(),spin=counting||(burn.end&&T-burn.end<450);
+ if(phase===0){
+  if(running&&!burn.end){burn.end=T;burn.mark={x,y,w,h,len:Math.min(1,(T-burn.since)/2200)}}
+  const m=burn.mark||{x,y,w,h,len:Math.min(1,(T-burn.since)/2200)},dy=burn.mark?proj(1+now/approach()).y-proj(1).y:0;
+  if(m.y+dy-m.h<H){cx.fillStyle=`rgba(12,12,14,${.55*Math.max(0,1-dy/H)})`;for(const sx of [-1,1]){const mx=m.x+sx*m.w*.42,top=m.y+m.h*.3+dy;cx.beginPath();cx.roundRect?cx.roundRect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len),4):cx.rect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len));cx.fill()}}
+  return}
+ const dt=Math.min(.05,(T-(burn.last||T))/1000);burn.last=T;
+ if(spin&&!RM.matches)for(const sx of [-1,1])burn.smoke.push({x:x+sx*w*(.45+Math.random()*.1),y:y+h*.34,vx:sx*(35+Math.random()*80)+(Math.random()-.5)*30,vy:-35+Math.random()*60,r:w*(.1+Math.random()*.08),a:.2+Math.random()*.15,t:0});
+ for(const p of burn.smoke){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=w*.95*dt;p.vx*=.985;p.vy*=.985;if(running)p.vy+=H*.9*dt}// once moving, the smoke is left behind
+ burn.smoke=burn.smoke.filter(p=>p.t<2.2&&p.y-p.r<H+40);if(burn.smoke.length>420)burn.smoke.splice(0,burn.smoke.length-420);
+ for(const p of burn.smoke){const a=p.a*(1-p.t/2.2)*(carNf>.5?.7:1),g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);g.addColorStop(0,`rgba(235,235,240,${a})`);g.addColorStop(1,'rgba(235,235,240,0)');cx.fillStyle=g;cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill()}
+ if(burn.end&&!burn.smoke.length&&(!burn.mark||proj(1+now/approach()).y-proj(1).y>H))burn.on=0}
 let carNf=0;
 const carCv=document.createElement('canvas'),carCx=carCv.getContext('2d');
 function carBody(w,h,nl,sv){
@@ -978,7 +998,9 @@ function drawCar(g){// track car seen from behind: leans with its lane but keeps
  const {x,y,w,h}=carPos(g),nl=carNf,cp=running||lost?carPv:1,cl=running||lost?carX:(L-1)/2,q1=proj(cp),q0=proj(cp-.06),
   laneAng=Math.atan2(laneX(cl,q0.s)-laneX(cl,q1.s),q1.y-q0.y),ang=laneAng+(running?(car-carX)*.25:0),shear=-Math.tan(ang),
   sv=Math.max(-1,Math.min(1,(cl-(L-1)/2)/Math.max(1,(L-1)/2)));
- const frame=()=>{cx.translate(x,y);cx.transform(1,0,shear,1,0,0)};
+ const Tn=performance.now(),twitch=burn.on&&counting&&!RM.matches,jx=twitch?Math.sin(Tn*.07)*w*.025:0,wig=twitch?Math.sin(Tn*.011)*.06:0;
+ burnFx(x,y,w,h,0);
+ const frame=()=>{cx.translate(x+jx,y);cx.transform(1,0,shear+wig,1,0,0)};
  // headlights at night: one wide wash of light that spreads out ahead, brightest close to the car
  if(nl>.02){cx.save();frame();cx.globalCompositeOperation='lighter';const by=-h*.46,len=h*3.3;
   for(const [k,a] of [[1.45,.45],[1,1]]){const nw=w*.42*k,fw=w*1.45*k,lg=cx.createLinearGradient(0,by,0,by-len);lg.addColorStop(0,`rgba(255,244,205,${.36*a*nl})`);lg.addColorStop(.45,`rgba(255,244,205,${.16*a*nl})`);lg.addColorStop(1,'rgba(255,244,205,0)');
@@ -991,6 +1013,7 @@ function drawCar(g){// track car seen from behind: leans with its lane but keeps
  cx.save();frame();cx.imageSmoothingEnabled=true;
  const st=2;for(let sy=0;sy<OH;sy+=st){const ly=(sy-OH/2)/dpr,f=Math.max(.7,Math.min(1.18,.94+.26*(ly/h))),dw=OW/dpr*f;cx.drawImage(carCv,0,sy,OW,Math.min(st,OH-sy),-dw/2,ly,dw,st/dpr+.4)}
  cx.restore();
+ burnFx(x+jx,y,w,h,1);
 }
 // ---- Dodge: a full highway with streetlights, through the four seasons (our own drawing) ----
 const SEASONS=[
@@ -1053,7 +1076,8 @@ function nextLand(si,night){const ls=LANDS[si],key=l=>l.n+'|'+si+'|'+night;let p
  const l=pool[Math.floor(Math.random()*pool.length)];landSeen.add(key(l));return l}
 function hsh(i,k){const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)}
 function nz(x,sd){return .5+.25*Math.sin(x*1.3+sd)+.15*Math.sin(x*3.1+sd*2.3)+.1*Math.sin(x*7.3+sd*3.7)}
-function pickLand(t){const slot=running||lost?Math.floor(phase/2):-2;// one landform per season, kept through its day and night
+function pickLand(t){const slot=running||lost||counting?Math.floor(phase/2):-2;// one landform per season, kept through its day and night
+ if(slot<0&&landKey>=0)return;// between runs keep the scenery you were in
  if(slot!==landKey){const first=landKey<0||slot<0;const l=slot<0?LANDS[0][0]:nextLand(Math.floor(phase/2)%4,0);landPrev=first?l:landCur;landCur=l;landKey=slot;landAt=first?-99:t}}
 function farHeight(kind,u,sd){
  if(kind==='roll')return .35+.65*nz(u*6,sd);
