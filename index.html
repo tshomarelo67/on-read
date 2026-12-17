@@ -922,18 +922,18 @@ const burn={on:0,since:0,end:0,smoke:[],last:0,mark:null};
 function burnStart(){burn.on=1;burn.since=performance.now();burn.end=0;burn.smoke=[];burn.last=0;burn.mark=null;
  const loop=()=>{if(!burn.on||running)return;if(!counting){burn.on=0;draw();return}draw();requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 function burnFx(x,y,w,h,phase){// phase 0: before the car (marks), 1: after the car (smoke)
- if(!burn.on||MODE!=='race')return;const T=performance.now(),spin=counting||(burn.end&&T-burn.end<450);
+ if(!burn.on||MODE!=='race'||(!counting&&!running))return;const T=performance.now(),spin=counting||(burn.end&&T-burn.end<450);
  if(phase===0){
   if(running&&!burn.end){burn.end=T;burn.mark={x,y,w,h,len:Math.min(1,(T-burn.since)/2200)}}
-  const m=burn.mark||{x,y,w,h,len:Math.min(1,(T-burn.since)/2200)},dy=burn.mark?proj(1+now/approach()).y-proj(1).y:0;
-  if(m.y+dy-m.h<H){cx.fillStyle=`rgba(12,12,14,${.55*Math.max(0,1-dy/H)})`;for(const sx of [-1,1]){const mx=m.x+sx*m.w*.42,top=m.y+m.h*.3+dy;cx.beginPath();cx.roundRect?cx.roundRect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len),4):cx.rect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len));cx.fill()}}
+  const m=burn.mark||{x,y,w,h,len:Math.min(1,(T-burn.since)/2200)},since=burn.end?(T-burn.end)/1000:0,dy=burn.end?Math.min(H,since*since*H*1.6):0,fade=burn.end?Math.max(0,1-since/.8):1;
+  if(fade>0){cx.fillStyle=`rgba(12,12,14,${.55*fade})`;for(const sx of [-1,1]){const mx=m.x+sx*m.w*.42,top=m.y+m.h*.3+dy;cx.beginPath();cx.roundRect?cx.roundRect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len),4):cx.rect(mx-m.w*.08,top,m.w*.16,m.h*(.12+.55*m.len));cx.fill()}}
   return}
  const dt=Math.min(.05,(T-(burn.last||T))/1000);burn.last=T;
  if(spin&&!RM.matches)for(const sx of [-1,1])burn.smoke.push({x:x+sx*w*(.45+Math.random()*.1),y:y+h*.34,vx:sx*(35+Math.random()*80)+(Math.random()-.5)*30,vy:-35+Math.random()*60,r:w*(.1+Math.random()*.08),a:.2+Math.random()*.15,t:0});
  for(const p of burn.smoke){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=w*.95*dt;p.vx*=.985;p.vy*=.985;if(running)p.vy+=H*.9*dt}// once moving, the smoke is left behind
  burn.smoke=burn.smoke.filter(p=>p.t<2.2&&p.y-p.r<H+40);if(burn.smoke.length>420)burn.smoke.splice(0,burn.smoke.length-420);
  for(const p of burn.smoke){const a=p.a*(1-p.t/2.2)*(carNf>.5?.7:1),g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);g.addColorStop(0,`rgba(235,235,240,${a})`);g.addColorStop(1,'rgba(235,235,240,0)');cx.fillStyle=g;cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill()}
- if(burn.end&&!burn.smoke.length&&(!burn.mark||proj(1+now/approach()).y-proj(1).y>H))burn.on=0}
+ if(burn.end&&(!burn.smoke.length&&T-burn.end>900||T-burn.end>4000)){burn.on=0;burn.smoke=[]}}
 let carNf=0;
 const carCv=document.createElement('canvas'),carCx=carCv.getContext('2d');
 function carBody(w,h,nl,sv){
