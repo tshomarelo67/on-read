@@ -584,9 +584,9 @@ function scheduleAlt(m){// returns false when it had to wait (nextT moved), true
    if(maxK<1){nextT+=.15;return false}
    const lanes=open.slice(0,1+Math.floor(Math.random()*maxK)),free=ids.filter(l=>!busy.has(l)&&!lanes.includes(l));
    const gap=free.includes(lastGap)?lastGap:free.reduce((g,l)=>Math.abs(l-lastGap)<Math.abs(g-lastGap)?l:g,free[0]);wave={t:nextT,gap,lanes}}}
-  const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(4,(words-1)*.22):0,ln=wave.lanes.pop();
+  const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(2.7,(words-1)*.147):0,ln=wave.lanes.pop();
   notes.push({m,lane:ln,span:1,t:wave.t,dur,hold:0,state:0});laneFree[ln]=wave.t+dur+.25;
-  if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);if(wave.gap!==lastGap)forceAt=wave.t+3+Math.random()*5;lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
+  if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);if(wave.gap!==lastGap)forceAt=wave.t+1.5+Math.random()*1.5;lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
   return true;
   const span=1;
   recent=recent.filter(r=>r.t>nextT-.6);
@@ -722,7 +722,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;forceAt=3+Math.random()*5;phase=0;prevPhase=0;phaseAt=-99;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;forceAt=1.5+Math.random()*1.5;phase=0;prevPhase=0;phaseAt=-99;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
@@ -745,8 +745,8 @@ function step(ts){
    const pt=n.dur?pOf(n.t+n.dur):p;
    if(p>carPv-.035&&pt<carPv+.02&&Math.abs(carX-c)<n.span/2+.1)return lose(n);
    if(pt>=carPv+.03){n.state=2;n.keep=now;read++;bump(n.lane)}}
-  if(Math.floor(now)!==score){score=Math.floor(now);hud()}
-  {const ph=Math.floor(now/30);if(ph!==phase){prevPhase=phase;phase=ph;phaseAt=now;const S=look(ph);fx.push({lane:(L-1)/2,start:now,end:now+1.8,label:S.name+(S.night?' night':' day'),big:1,noRing:1})}}
+  {const sec=Math.max(0,Math.floor(now));if(sec!==score){score=sec;hud()}}
+  {const ph=Math.max(0,Math.floor(now/30));if(ph!==phase){prevPhase=phase;phase=ph;phaseAt=now;const S=look(ph);fx.push({lane:(L-1)/2,start:now,end:now+1.8,label:S.name+(S.night?' night':' day'),big:1,noRing:1})}}
   notes=notes.filter(n=>n.state<2&&pOf(n.t+(n.dur||0))<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
