@@ -1,0 +1,6 @@
+node_modules/
+build/
+.gradle/
+local.properties
+app/android/app/src/main/assets/public/
+app/ios/App/App/public/

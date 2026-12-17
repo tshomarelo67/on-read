@@ -1,0 +1,21 @@
+{
+  "name": "on-read",
+  "version": "1.0.0",
+  "private": true,
+  "description": "on-read: your chats, turned into arcade games",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
+    "@fontsource/rubik": "^5.3.1",
+    "jszip": "^3.10.1"
+  }
+}

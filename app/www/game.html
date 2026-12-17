@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#24112f">
+<title>on-read</title>
+<meta name="claude:search" content="on-read is a set of three fast arcade games where the falling tiles are chat messages. Load an exported chat from WhatsApp, Telegram, Instagram, Messenger, Snapchat or Discord, or a demo chat; messages fly toward you down four lanes: tap short ones, press and hold long ones for as long as they take to read; one missed message ends the run. Busy group chats fall faster. Swipe the board to switch between Piano (tap and hold), Dodge (a racing game where messages are roadblocks) and Blast (a shooter where long messages take more hits). Scores can be shared as a challenge link for friends to beat. A rhythm tap and hold arcade game with notes coming toward the player in a plum and coral look.">
+<style>@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(fonts/rubik-latin-400-normal.woff2) format('woff2')}@font-face{font-family:Rubik;font-weight:600;font-display:swap;src:url(fonts/rubik-latin-600-normal.woff2) format('woff2')}@font-face{font-family:Rubik;font-weight:800;font-display:swap;src:url(fonts/rubik-latin-800-normal.woff2) format('woff2')}</style>
+<style>
+:root{color-scheme:dark;--bg:#24112f;--deep:#160a1e;--ink:#fbeef6;--dim:#c9a9c9;--coral:#ff6b4a;--sun:#ffd23f;--line:#3d2349}
+:root[data-theme=light]{color-scheme:light;--bg:#fff1e8;--deep:#2b1436;--ink:#2b1436;--dim:#6e4f6e;--line:#f1d2c2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(4vw,16px) 6px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h1 span{display:inline-block;width:.42em;height:.42em;border-radius:50%;background:var(--coral);margin-left:4px;vertical-align:.1em}
+header p{margin:6px 0 0;color:var(--dim);font-size:17px}
+main{display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:24px;padding:10px max(4vw,16px) 28px;max-width:1240px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+#board{position:relative;height:clamp(440px,74vh,700px);border-radius:22px;overflow:hidden;background:
+ linear-gradient(180deg,#2e1640 0%,#170a20 100%);box-shadow:0 18px 40px -18px #000a,inset 0 0 0 2px #ffffff10;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;-webkit-touch-callout:none}
+@keyframes shake{25%{translate:-5px}75%{translate:5px}}
+#hud{position:absolute;left:12px;right:12px;top:10px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;color:#fff;text-shadow:0 2px 0 #0006}
+#score{font-size:36px;line-height:1}
+#mult{font-size:16px;color:var(--sun);align-self:center;margin-left:auto;margin-right:10px}
+#pause{pointer-events:auto;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#1c0b22aa;box-shadow:inset 0 0 0 2px #ffffff55;gap:6px}
+#pause i{display:block;width:5px;height:16px;background:#fff;border-radius:2px}
+#over{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:#160a1ee6;color:#fbeef6;text-align:center;cursor:default}
+[hidden]{display:none!important}
+#over h2{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 6px}
+#over p{margin:4px 0;color:#d9bfd9}
+#over .big{font-size:64px;font-weight:800;color:var(--sun);line-height:1;margin:8px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+button,.btn{font:600 16px Rubik,system-ui,sans-serif;min-height:46px;padding:10px 18px;border-radius:999px;border:0;background:var(--coral);color:#1c0b22;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.ghost,button.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button:focus-visible,.btn:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+#side{display:grid;gap:18px}
+#side section{background:var(--deep);color:#fbeef6;border-radius:18px;padding:18px}
+#side h3{margin:0 0 10px;font-size:18px}
+.chats{display:grid;gap:8px}
+.chat{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;background:#2e1640;color:#fbeef6;border-radius:14px;padding:12px 14px;min-height:56px}
+.chat small{color:#c9a9c9;font-weight:400;font-size:13px}
+.chat.on{box-shadow:inset 0 0 0 2px var(--coral)}
+label.up{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;border:2px dashed #ff6b4a99;min-height:56px;padding:10px;cursor:pointer;text-align:center;color:#ffb3a1;font-weight:600}
+label.up input{position:absolute;opacity:0;width:1px;height:1px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:#2e1640;border-radius:12px;padding:8px 10px}
+.stats b{display:block;font-size:24px;line-height:1.1}
+.stats span{font-size:13px;color:#c9a9c9}
+.meter{height:10px;border-radius:5px;background:#2e1640;margin-top:12px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--sun),var(--coral));border-radius:5px}
+.note{font-size:13px;color:#c9a9c9;margin:10px 0 0}
+details{border-top:1px solid #ffffff1a}details:last-of-type{border-bottom:1px solid #ffffff1a}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}details p{margin:0 0 12px;color:#e3cde3}
+kbd{font:600 13px Rubik,sans-serif;background:#2e1640;border-radius:6px;padding:1px 6px}
+#challenge{background:var(--sun);color:#1c0b22;border-radius:14px;padding:12px 16px;font-weight:600}
+#challenge[hidden]{display:none}
+.set{display:flex;justify-content:space-between;font-weight:600;margin-top:10px}.set b{color:var(--sun);font-size:20px}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:#c9a9c9;margin-top:-6px}
+#snd{width:24px;height:24px;accent-color:var(--coral)}
+#me{margin-top:12px}#me>span{font-weight:600}#me div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#keymap{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.kb{min-width:44px;min-height:44px;padding:6px 10px;border-radius:10px;background:#2e1640;color:#fbeef6;font-weight:800}
+.kb.wait{background:var(--sun);color:#1c0b22}
+button.mini{min-height:36px;padding:4px 14px;font-size:14px}
+#err{color:#ff9d8a;font-size:14px;margin:8px 0 0}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(96px,22vw,160px)/1 Rubik,sans-serif;color:var(--sun);text-shadow:0 8px 0 #0006;pointer-events:none}
+#count.pop{animation:pop .75s ease-out}
+@keyframes pop{0%{transform:scale(1.6);opacity:0}25%{transform:scale(1);opacity:1}100%{opacity:.85}}
+@media(prefers-reduced-motion:reduce){#count.pop{animation:none}}
+#modes{display:flex;gap:6px;align-items:center;justify-content:center;margin-bottom:10px}
+#modes button{min-height:44px;padding:8px 16px;background:#2e1640;color:#fbeef6;font-weight:600}
+#modes button[aria-pressed=true]{background:var(--coral);color:#1c0b22}
+#modes .arrow{width:44px;padding:0;font-size:24px;background:transparent;box-shadow:inset 0 0 0 2px #ffffff30}
+:root[data-theme=light] #modes button:not([aria-pressed=true]){background:#f1d2c2;color:#2b1436}
+#board.slide-r{animation:sr .3s ease-out}#board.slide-l{animation:sl .3s ease-out}
+@keyframes sr{from{transform:translateX(-30px);opacity:.4}}@keyframes sl{from{transform:translateX(30px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){#board.slide-r,#board.slide-l{animation:none}}
+#board.playing{touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* app shell */
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+@media(max-width:820px){header{padding-top:10px}h1{font-size:34px}header p{font-size:15px;margin-top:2px}
+ main{gap:16px;padding-top:6px}#board{height:calc(100dvh - 200px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:420px}}
+</style>
+</head>
+<body>
+<header><h1>on-read<span></span></h1><p>Because apparently, texting was a game all along.</p></header>
+<main>
+ <div>
+  <div id="modes" role="group" aria-label="Game mode">
+   <button type="button" id="mPrev" class="arrow" aria-label="Previous mode">‹</button>
+   <button type="button" data-m="shoot">Blast</button><button type="button" data-m="piano">Piano</button><button type="button" data-m="race">Dodge</button>
+   <button type="button" id="mNext" class="arrow" aria-label="Next mode">›</button>
+  </div>
+  <div id="board" aria-label="Game board">
+   <canvas id="cv"></canvas>
+   <div id="count" hidden aria-live="assertive"></div>
+   <div id="hud"><span id="score">0</span><span id="mult"></span><button type="button" id="pause" aria-label="Pause" hidden><i></i><i></i></button></div>
+   <div id="over">
+    <div>
+     <h2 id="oTitle">Read every message</h2>
+     <p id="oSub">Messages fly toward you. Tap short ones like “ok”. Press and hold long ones until they are fully read. One missed message ends the run.</p>
+     <div class="big" id="oScore" hidden></div>
+     <p id="oBest"></p>
+     <div class="row">
+      <button id="play" type="button">Start</button>
+      <button class="ghost" id="quit" type="button" hidden>End run</button>
+      <label class="btn" id="pick" for="file">Load a chat</label>
+      <button class="ghost" id="demo" type="button">Try a demo chat</button>
+      <a class="btn ghost" id="share" target="_blank" rel="noopener" hidden>Challenge on WhatsApp</a>
+      <button class="ghost" id="copy" type="button" hidden>Copy challenge</button>
+     </div>
+     <p class="note" id="keys">Tap or hold the lane, or use <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd>. The longer the message, the longer you hold.</p>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div id="side">
+  <div id="challenge" hidden></div>
+  <section>
+   <h3>Your chats</h3>
+   <div class="chats" id="chats"></div>
+   <div style="margin-top:8px"><label class="up" for="file">Load a chat export<input type="file" id="file" multiple accept=".txt,.json,.html,.zip,text/plain,application/json,text/html,application/zip"></label></div>
+   <p id="err" hidden></p>
+   <div class="stats" id="stats" hidden></div>
+   <div class="meter" id="meter" aria-label="Intensity"><i id="meterbar" style="width:0"></i></div>
+   <p class="note" id="meterlbl" hidden></p>
+   <div id="me" hidden></div>
+  </section>
+  <section>
+   <h3>Game settings</h3>
+   <label class="set" for="spd"><span>Speed</span><b id="spdv">2</b></label>
+   <input type="range" id="spd" min="1" max="5" step="1" value="2">
+   <div class="ticks"><span>1 relaxed</span><span>5 frantic</span></div>
+   <label class="set" for="lns"><span>Lanes at the bottom</span><b id="lnsv">4</b></label>
+   <input type="range" id="lns" min="1" max="10" step="1" value="4">
+   <div class="ticks"><span>1</span><span>10</span></div>
+   <label class="set" for="snd"><span>Piano sound</span><input type="checkbox" id="snd" checked></label>
+   <div class="set"><span>Piano keys, left to right</span><button type="button" class="ghost mini" id="keyreset">Reset</button></div>
+   <div id="keymap"></div>
+   <p class="note">Click a lane's key, then press the key you want. Esc cancels. Each lane count keeps its own keys.</p>
+   <p class="note">Best scores are kept separately for each speed and lane count, so challenges stay fair.</p>
+  </section>
+  <section>
+   <h3>Play your real chats</h3>
+   <details><summary>WhatsApp</summary><p>Open the chat or group, tap the menu, then More, then Export chat, and choose Without media. Load the .zip or the .txt inside it.</p></details>
+   <details><summary>Telegram</summary><p>On Telegram Desktop, open the chat, click the menu, then Export chat history. Untick photos and videos, choose JSON (or HTML), and load result.json, messages.html, or the whole folder zipped.</p></details>
+   <details><summary>Instagram</summary><p>In Accounts Center, go to Your information and permissions, then Download your information. Pick Messages, format JSON. Load the .zip or a message_1.json file.</p></details>
+   <details><summary>Messenger</summary><p>In Accounts Center, Download your information, pick Messages from Facebook, format JSON. Load the .zip or a message_1.json file.</p></details>
+   <details><summary>Snapchat</summary><p>In Settings, go to My Data, tick Chat History with JSON, and submit. Load the .zip or chat_history.json. Only saved chats are included.</p></details>
+   <details><summary>Discord</summary><p>Discord has no built-in export. A tool like DiscordChatExporter can save a channel as JSON, which loads here.</p></details>
+   <p class="note">Chats are read inside this page only. They are never uploaded or saved anywhere, and a zip is opened on your device. Group chats play faster: more people and quicker bursts of messages mean more tiles.</p>
+  </section>
+ </div>
+</main>
+<script>
+{
+const ARTIFACT_URL = 'https://tshomarelo67.github.io/on-read/';
+const DEMO = `12/9/26, 4:01 PM - Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.
+12/9/26, 4:01 PM - Kea created group "Saturday braai crew"
+12/9/26, 4:02 PM - Kea: ok so who is bringing what
+12/9/26, 4:02 PM - Thandi: meat
+12/9/26, 4:02 PM - Bongani: meat
+12/9/26, 4:02 PM - Lwazi: meat
+12/9/26, 4:02 PM - Kea: you can't ALL bring meat
+12/9/26, 4:03 PM - Ayanda: I'll bring salad so we can pretend
+12/9/26, 4:03 PM - Bongani: salad is just decoration
+12/9/26, 4:03 PM - Ayanda: then don't eat it
+12/9/26, 4:03 PM - Bongani: I didn't say that
+12/9/26, 4:04 PM - Thandi: I'm doing my potato bake, no discussion
+12/9/26, 4:04 PM - Lwazi: the famous potato bake 🙌
+12/9/26, 4:04 PM - Kea: ok potato bake, salad, meat x3
+12/9/26, 4:05 PM - Kea: someone bring ice
+12/9/26, 4:05 PM - Lwazi: I'll bring ice and the cooler box
+12/9/26, 4:05 PM - Bongani: the cooler box with the broken handle?
+12/9/26, 4:05 PM - Lwazi: it has character
+12/9/26, 4:06 PM - Ayanda: what time are we starting
+12/9/26, 4:06 PM - Kea: 2pm
+12/9/26, 4:06 PM - Thandi: so 4pm
+12/9/26, 4:06 PM - Kea: 2PM THANDI
+12/9/26, 4:06 PM - Thandi: 😂😂😂
+12/9/26, 4:07 PM - Bongani: who's on the fire this time
+12/9/26, 4:07 PM - Lwazi: not you
+12/9/26, 4:07 PM - Ayanda: not you
+12/9/26, 4:07 PM - Thandi: definitely not you
+12/9/26, 4:07 PM - Bongani: one time. ONE TIME the wors was a little crispy
+12/9/26, 4:08 PM - Kea: it was charcoal Bongani. we could have drawn with it
+12/9/26, 4:08 PM - Bongani: <Media omitted>
+12/9/26, 4:08 PM - Lwazi: is that a picture of the charcoal 😭
+12/9/26, 4:08 PM - Bongani: I keep it to remember
+12/9/26, 4:09 PM - Ayanda: I'll do the fire. I watched a video
+12/9/26, 4:09 PM - Thandi: a video??
+12/9/26, 4:09 PM - Ayanda: a very good video
+12/9/26, 4:10 PM - Kea: Lwazi is on fire, Ayanda is assistant
+12/9/26, 4:10 PM - Lwazi: Lwazi is literally on fire 🔥
+12/9/26, 4:10 PM - Kea: you know what I mean
+12/9/26, 4:15 PM - Thandi: music?
+12/9/26, 4:15 PM - Bongani: I'm making the playlist
+12/9/26, 4:15 PM - Ayanda: no more of those 3 hour songs please
+12/9/26, 4:15 PM - Bongani: they are journeys Ayanda
+12/9/26, 4:16 PM - Lwazi: we want songs, not journeys
+12/9/26, 4:16 PM - Kea: everyone add 5 songs to the playlist, Bongani gets 5 like everyone else
+12/9/26, 4:16 PM - Bongani: democracy is overrated
+12/9/26, 4:17 PM - Thandi: whose place?
+12/9/26, 4:17 PM - Kea: mine, the garden finally has grass
+12/9/26, 4:17 PM - Lwazi: congratulations on the grass
+12/9/26, 4:17 PM - Ayanda: proud of the grass
+12/9/26, 4:17 PM - Thandi: the grass has come so far
+12/9/26, 4:18 PM - Kea: I'm leaving this group
+12/9/26, 4:18 PM - Bongani: you can't leave, you're the admin
+12/9/26, 4:18 PM - Kea: watch me
+12/9/26, 4:18 PM - Kea: ok fine I'm staying
+12/9/26, 4:20 PM - Ayanda: should we play games after?
+12/9/26, 4:20 PM - Thandi: 30 seconds! I'm with Lwazi
+12/9/26, 4:20 PM - Lwazi: dream team
+12/9/26, 4:20 PM - Bongani: rigged
+12/9/26, 4:21 PM - Kea: random teams. I'll pull names from a hat
+12/9/26, 4:21 PM - Thandi: whose hat
+12/9/26, 4:21 PM - Kea: why does that matter
+12/9/26, 4:21 PM - Thandi: if it's Bongani's hat it's rigged
+12/9/26, 4:22 PM - Bongani: I don't even own a hat
+12/9/26, 4:22 PM - Ayanda: you wore one last week
+12/9/26, 4:22 PM - Bongani: that was a bucket hat, different category
+12/9/26, 4:25 PM - Lwazi: forecast says sunny all day ☀️
+12/9/26, 4:25 PM - Kea: sunscreen people. last time Ayanda was a tomato
+12/9/26, 4:25 PM - Ayanda: a very happy tomato
+12/9/26, 4:26 PM - Thandi: ok see everyone saturday at "2pm"
+12/9/26, 4:26 PM - Kea: THANDI
+12/9/26, 4:26 PM - Thandi: 😇`;
+const COLORS=['#ffd23f','#7fe0ff','#ff9ec7','#b6f27a','#ffb36b','#c3a6ff','#6ff0c8','#ff8f8f'];
+const SKIP=/(<media omitted>|omitted>?$|^this message was deleted$|^you deleted this message$|^null$|end-to-end encrypted|<this message was edited>$)/i;
+const HEAD=/^\[?\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}[:.]\d{2}/;
+const FULL=/^\[?(\d{1,4}[./-]\d{1,2}[./-]\d{1,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:[\s\u202f\u00a0]*([AaPp])\.?\s?[Mm]\.?)?\]?\s*(?:-\s*)?([^:]{1,60}?):\s(.*)$/;
+const GRP=/(?:created group|changed the subject (?:from .* )?to|changed the group name (?:from .* )?to|changed this group's name (?:from .* )?to)\s*["“](.+?)["”]\s*$/i;
+function parse(raw){
+ const lines=raw.replace(/[\u200e\u200f\u202a-\u202e\ufeff]/g,'').split(/\r?\n/);
+ const out=[];let cur=null,group='';
+ for(const ln of lines){
+  if(HEAD.test(ln)){
+   const m=ln.match(FULL);
+   if(!m){const g=ln.match(GRP);if(g)group=g[1];cur=null;continue}
+   const g2=m[7].match(GRP);if(g2&&m[7].startsWith(m[6].trim())){group=g2[1];cur=null;continue}
+   let h=+m[2];const ap=m[5]&&m[5].toLowerCase();
+   if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;
+   cur={date:m[1],t:h*3600+(+m[3])*60+(+(m[4]||0)),who:m[6].trim(),text:m[7].trim()};
+   out.push(cur);
+  }else if(cur&&ln.trim()){cur.text+=' '+ln.trim()}
+ }
+ for(const x of out){const t=x.text;let mm;
+  if(/^sticker omitted$|<sticker omitted>/i.test(t)){x.sticker={};x.text=''}
+  else if((mm=t.match(/(STK-[\w.-]+\.webp)\s*\(file attached\)/i)||t.match(/<attached:\s*([^>]*STICKER[^>]*\.(?:webp|png))>/i))){x.sticker={file:mm[1].trim()};x.text=''}}
+ const msgs=out.filter(x=>!x.sticker&&x.text&&!SKIP.test(x.text));
+ for(let i=0;i<msgs.length;i++){
+  const p=msgs[i-1];
+  msgs[i].gap=p&&p.date===msgs[i].date?Math.max(0,msgs[i].t-p.t):99999;
+ }
+ msgs.group=group;return msgs;
+}
+function analyse(msgs){
+ const people=[...new Set(msgs.map(m=>m.who))];
+ const burst=msgs.length?msgs.filter(m=>m.gap<=60).length/msgs.length:0;
+ const intensity=Math.min(1,(Math.min(people.length,8)-1)/7*0.55+burst*0.45);
+ return {people,burst,intensity};
+}
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+let chat=null;const uploads=[];
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderList(){
+ $('chats').innerHTML=uploads.length?uploads.map((u,i)=>`<button class="chat${chat&&chat.id===u.id?' on':''}" type="button" data-i="${i}"><span>${esc(u.title)}</span><small>${esc(u.tag)}</small></button>`).join(''):'<p class="note" style="margin:0">No chats yet. Load a chat export to see it here.</p>';
+ $('stats').hidden=$('meter').hidden=$('meterlbl').hidden=!chat;
+}
+function renderMe(){
+ const el=$('me');if(!chat||chat.people.length!==2){el.hidden=true;return}
+ el.hidden=false;
+ el.innerHTML='<span>Which one is you?</span><div>'+chat.people.map(p=>`<button type="button" class="kb${p===chat.me?' wait':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('')+'</div><p class="note" style="margin:4px 0 0">With 2 lanes, their messages come down the left and yours down the right, in chat order.</p>';
+}
+$('me').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||running||counting)return;chat.me=chat.u.me=b.dataset.p;renderMe()});
+function setChat(u){
+ const msgs=u.msgs,a=analyse(msgs);
+ const colorOf={};a.people.forEach((p,i)=>colorOf[p]=COLORS[i%COLORS.length]);
+ chat={id:u.id,key:'pr-best-'+u.id,title:u.title,msgs,colorOf,own:!u.demo,isGroup:u.group,app:u.app||'demo',u,me:a.people.length===2?(u.me||a.people[1]):'',...a};
+ renderMe();
+ renderList();
+ $('stats').innerHTML=[[msgs.length,'messages'],[a.people.length,'people'],[(store.get(bestKey())||0),'your best']].map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('');
+ $('meterbar').style.width=Math.round(15+a.intensity*85)+'%';
+ const lvl=a.intensity>.6?'Chaos':a.intensity>.35?'Busy':'Chill';
+ $('meterlbl').textContent=`Intensity: ${lvl}. ${Math.round(a.burst*100)}% of messages came in quick bursts.`;
+ showIntro();
+}
+function showErr(t){$('err').textContent=t;$('err').hidden=false}
+$('chats').addEventListener('click',e=>{const b=e.target.closest('.chat');if(!b||running||counting)return;setChat(uploads[+b.dataset.i]);start()});
+// ---- importers: WhatsApp .txt, Telegram .json/.html, Instagram & Messenger .json, Snapchat .json, Discord .json, and .zip of any of these
+const JUNK=/^(?:.{0,60} )?(?:sent an attachment|sent a photo|sent a video|sent a voice message|sent a sticker|sent a gif|liked a message|reacted .{1,8} to (?:your|a) message|shared a story|mentioned you in (?:their|a) story)\.?$/i;
+function withGaps(msgs){msgs.sort((a,b)=>a.ts-b.ts);msgs.forEach((m,i)=>{const p=msgs[i-1];const d=p?(m.ts-p.ts)/1000:99999;m.gap=d>=0&&d<6*3600?d:99999});return msgs}
+function clean(list){return list.filter(m=>m.who&&!m.sticker&&m.text&&!SKIP.test(m.text)&&!JUNK.test(m.text))}
+const fixMeta=s=>{try{return decodeURIComponent(escape(s))}catch(e){return s}};
+const tgText=t=>Array.isArray(t)?t.map(p=>typeof p==='string'?p:(p.text||'')).join(''):String(t||'');
+function fromTelegramChat(c){
+ const msgs=clean((c.messages||[]).filter(m=>m.type==='message').map(m=>({who:m.from||'',text:m.media_type==='sticker'?'':tgText(m.text).trim(),sticker:m.media_type==='sticker'?{file:m.file&&!/not included/i.test(m.file)?m.file:'',emoji:m.sticker_emoji||''}:null,ts:m.date_unixtime?+m.date_unixtime*1000:Date.parse(m.date)})));
+ const grp=/group|channel/.test(c.type||'');
+ return {app:'Telegram',name:grp?c.name:'',other:grp?'':c.name,msgs:withGaps(msgs)};
+}
+function fromMeta(list,app){// list of message_N.json objects of one thread
+ const all=[];let title='';
+ for(const j of list){title=title||fixMeta(j.title||j.threadName||'');
+  for(const m of j.messages||[]){const who=fixMeta(m.sender_name||m.senderName||''),text=fixMeta(m.content??m.text??'').trim();const ts=m.timestamp_ms||m.timestamp;const st=m.sticker&&(m.sticker.uri||m.sticker.url);if(st)all.push({who,text:'',sticker:{file:st},ts});else if(text)all.push({who,text,ts})}}
+ const parts=(list[0].participants||[]).length;
+ return {app,other:title,name:parts>2||(list[0].participants||[]).length===0&&new Set(all.map(m=>m.who)).size>2?title:'',msgs:withGaps(clean(all))};
+}
+function fromJSON(j,fname,path){
+ const out=[];
+ if(j&&Array.isArray(j.messages)&&j.messages[0]&&('date'in j.messages[0]||'from'in j.messages[0])&&!j.guild)out.push(fromTelegramChat(j));
+ else if(j&&j.chats&&Array.isArray(j.chats.list))for(const c of j.chats.list)out.push(fromTelegramChat(c));
+ else if(j&&Array.isArray(j.messages)&&j.channel&&j.messages.some(m=>m.author))out.push({app:'Discord',name:j.channel.name?'#'+j.channel.name:(j.guild&&j.guild.name)||'',msgs:withGaps(clean(j.messages.map(m=>({who:(m.author&&(m.author.nickname||m.author.name))||'',text:(m.content||'').trim(),sticker:!(m.content||'').trim()&&m.stickers&&m.stickers.length?{emoji:'',name:m.stickers[0].name||''}:null,ts:Date.parse(m.timestamp)}))))});
+ else if(j&&Array.isArray(j.messages)&&(j.participants||j.threadName||j.messages.some(m=>m.sender_name||m.senderName)))out.push(fromMeta([j],/instagram|your_instagram_activity/i.test(path||'')||/instagram/i.test(j.thread_path||j.thread_type||'')?'Instagram':'Instagram/Messenger'));
+ else if(j&&typeof j==='object'&&!Array.isArray(j)){
+  for(const [k,v] of Object.entries(j)){if(!Array.isArray(v)||!v.length||!v[0]||!('From'in v[0]||'from'in v[0]))continue;
+   const msgs=clean(v.map(m=>({who:m.From||m.from||'',text:String(m.Content??m.content??'').trim(),sticker:/sticker/i.test(m['Media Type']||'')?{}:null,ts:Date.parse(String(m.Created||m.created||'').replace(' UTC','Z').replace(' ','T'))})));
+    out.push({app:'Snapchat',other:k,name:(v.find(m=>m['Conversation Title'])||{})['Conversation Title']||'',msgs:withGaps(msgs)})}
+ }
+ return out;
+}
+function fromTelegramHTML(raw){
+ const d=new DOMParser().parseFromString(raw,'text/html');let who='';const msgs=[];
+ for(const el of d.querySelectorAll('.message.default')){
+  const f=el.querySelector(':scope > .body > .from_name');if(f)who=f.textContent.trim();
+  const t=el.querySelector(':scope > .body > .text');const dt=el.querySelector('.date[title]');
+  let ts=NaN;if(dt){const m=dt.title.match(/(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})/);if(m)ts=Date.UTC(+m[3],m[2]-1,+m[1],+m[4],+m[5],+m[6])}
+  const si=el.querySelector(':scope > .body img.sticker, :scope > .body .media_wrap a.sticker_wrap');
+  if(si)msgs.push({who,text:'',sticker:{file:si.getAttribute('href')||si.getAttribute('src')||''},ts});else if(t)msgs.push({who,text:t.textContent.trim(),ts});
+ }
+ const head=d.querySelector('.page_header .text');
+ const people=new Set(msgs.map(m=>m.who)).size;
+ return [{app:'Telegram',name:people>2&&head?head.textContent.trim():'',other:head?head.textContent.trim():'',msgs:withGaps(clean(msgs))}];
+}
+function fromWhatsApp(raw,file){
+ const msgs=parse(raw);const fromFile=/^_?chat$/i.test(file)?'':file;
+ return [{app:'WhatsApp',name:msgs.group||fromFile,other:fromFile,msgs}];
+}
+function sniff(raw,name,path){
+ const t=raw.trimStart();
+ if(t[0]==='{'||(t[0]==='['&&!/^\[\d/.test(t))){try{return fromJSON(JSON.parse(raw),name,path)}catch(e){return []}}
+ if(/^<!DOCTYPE|^<html/i.test(t))return /class="message default/.test(raw)?fromTelegramHTML(raw):[];
+ return fromWhatsApp(raw,name.replace(/\.txt$/i,'').replace(/^WhatsApp Chat (with|-)\s*/i,'').trim());
+}
+let zipLib=null;
+function loadZip(){return zipLib||(zipLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='jszip.min.js';s.onload=()=>res(window.JSZip);s.onerror=()=>{zipLib=null;rej(new Error('zip'))};document.head.append(s)}))}
+async function fromZip(f){
+ const Z=await loadZip(),z=await Z.loadAsync(f);const files=Object.values(z.files).filter(x=>!x.dir);
+ const out=[],meta={};
+ for(const x of files){const n=x.name,base=n.split('/').pop();
+  if(/(^|\/)(_chat\.txt|WhatsApp Chat.*\.txt)$/i.test(n))out.push(...fromWhatsApp(await x.async('string'),base.replace(/\.txt$/i,'').replace(/^WhatsApp Chat (with|-)\s*/i,'')));
+  else if(/(^|\/)result\.json$/i.test(n))out.push(...fromJSON(JSON.parse(await x.async('string')),base,n));
+  else if(/messages\/(inbox|e2ee_cutover|archived_threads|message_requests)\/[^/]+\/message_\d+\.json$/i.test(n)){const k=n.replace(/\/message_\d+\.json$/,'');(meta[k]=meta[k]||[]).push(x)}
+  else if(/(^|\/)chat_history\.json$/i.test(n))out.push(...fromJSON(JSON.parse(await x.async('string')),base,n));
+  else if(/(^|\/)messages\d*\.html$/i.test(n)&&!out.some(o=>o.app==='Telegram'))out.push(...fromTelegramHTML(await x.async('string')));
+ }
+ const keys=Object.keys(meta);
+ for(const k of keys.slice(0,400)){const js=[];for(const x of meta[k])js.push(JSON.parse(await x.async('string')));out.push(fromMeta(js,/instagram/i.test(k)||/your_instagram_activity/i.test(k)?'Instagram':'Messenger'))}
+ return out;
+}
+function describe(c){
+ const people=[...new Set(c.msgs.map(m=>m.who))];
+ if(people.length>2)return {title:c.name||'Group chat',tag:`${c.app} group · ${people.length} people`,group:true,app:c.app};
+ const o=people.find(p=>c.other&&p.toLowerCase()===String(c.other).toLowerCase().trim());
+ const me=o?people.find(p=>p!==o):people.find(p=>/^(you|me)$/i.test(p))||people[people.length-1]||'';
+ return {title:people.join(' & '),tag:`${c.app} chat`,group:false,me,app:c.app};
+}
+$('file').addEventListener('change',async e=>{
+ const files=[...e.target.files];e.target.value='';if(!files.length||running||counting)return;
+ $('err').hidden=true;let found=[];
+ for(const f of files){
+  try{
+   if(/\.zip$/i.test(f.name)){$('err').textContent='Opening '+f.name+'…';$('err').hidden=false;found.push(...await fromZip(f))}
+   else found.push(...sniff(await f.text(),f.name,f.name));
+  }catch(err){console.warn(err)}
+ }
+ found=found.filter(c=>c.msgs.length>=5).sort((a,b)=>b.msgs.length-a.msgs.length);
+ const many=found.length>12;found=found.slice(0,12);
+ if(!found.length){showErr('No chat found in that file. Load a WhatsApp .txt, a Telegram result.json or messages.html, an Instagram or Messenger message_1.json, a Snapchat chat_history.json, a Discord export, or the .zip they came in.');return}
+ $('err').hidden=!many;if(many)$('err').textContent='That file had lots of chats, so only the 12 busiest were added.';
+ let first=null;
+ for(const c of found){const id=hashStr(c.app+c.msgs.length+c.msgs.slice(0,30).map(m=>m.who+m.text).join('|'));
+  let u=uploads.find(x=>x.id===id);if(!u){u={id,msgs:c.msgs,...describe(c)};uploads.push(u)}first=first||u}
+ setChat(first);start();
+});
+$('demo').addEventListener('click',()=>{if(running||counting)return;const msgs=parse(DEMO);setChat({id:'demo-group',msgs,title:'Demo group chat',tag:'demo',group:true,demo:true});start()});
+
+// game: messages travel toward the player down 4 lanes in perspective
+const board=$('board'),cv=$('cv'),cx=cv.getContext('2d');
+const ZMAX=7,TAP_MAX=12,SPD=[.45,.6,.75,.9,1.1];
+let LANES=+(store.get('pr-lanes')||4),SPEED=+(store.get('pr-speed')||2);
+if(!(LANES>=1&&LANES<=10))LANES=4;if(!(SPEED>=1&&SPEED<=5))SPEED=2;
+function defKeys(){return [...(LANES===4?'dfjk':'asdfghjkl;'.slice(Math.floor((10-LANES)/2),Math.floor((10-LANES)/2)+LANES))]}
+function keyset(){try{const k=JSON.parse(store.get('pr-keys-'+LANES)||'null');if(Array.isArray(k)&&k.length===LANES&&k.every(x=>typeof x==='string'))return k}catch(e){}return defKeys()}
+function keyName(k){return ({' ':'Space',arrowleft:'←',arrowright:'→',arrowup:'↑',arrowdown:'↓',enter:'Enter',shift:'Shift',control:'Ctrl',alt:'Alt',tab:'Tab',backspace:'Bksp'})[k]||(k.length===1?k.toUpperCase():k[0].toUpperCase()+k.slice(1))}
+let binding=-1;
+function renderKeys(){$('keymap').innerHTML=keyset().map((k,i)=>`<button type="button" class="kb${binding===i?' wait':''}" data-i="${i}" aria-label="Key for lane ${i+1}">${binding===i?'press…':esc(keyName(k))}</button>`).join('')}
+$('keymap').addEventListener('click',e=>{const b=e.target.closest('.kb');if(!b||running)return;binding=+b.dataset.i;renderKeys();$('keymap').querySelector('.wait').focus()});
+$('keyreset').addEventListener('click',()=>{try{localStorage.removeItem('pr-keys-'+LANES)}catch(e){}binding=-1;applySettings()});
+addEventListener('keydown',e=>{
+ if(binding<0)return;e.preventDefault();e.stopImmediatePropagation();
+ const k=e.key.toLowerCase();
+ if(k!=='escape'){const ks=keyset(),j=ks.indexOf(k);if(j>=0)ks[j]=ks[binding];ks[binding]=k;store.set('pr-keys-'+LANES,JSON.stringify(ks))}
+ binding=-1;applySettings();
+},true);
+let MODE=['piano','race','shoot'].includes(store.get('pr-mode'))?store.get('pr-mode'):'piano',L=4;
+const MODES=['shoot','piano','race'],MNAME={piano:'Piano',race:'Dodge',shoot:'Blast'};
+function sf(){return SPD[SPEED-1]}
+function bestKey(){return chat.key+(MODE==='piano'?'':'-'+MODE)+'-s'+SPEED+'-l'+LANES}
+function applySettings(){
+ $('spd').value=SPEED;$('lns').value=LANES;$('spdv').textContent=SPEED;$('lnsv').textContent=LANES;
+ L=MODE==='race'?Math.max(3,LANES):LANES;
+ renderKeys();$('keys').innerHTML=MODE==='piano'?'Tap or hold a lane, or use '+keyset().map(c=>'<kbd>'+esc(keyName(c))+'</kbd>').join(' ')+'. The longer the message, the longer you hold.':MODE==='race'?'Tap the left or right side to change lane, or use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.':'Drag or move the mouse to aim, or use <kbd>←</kbd> <kbd>→</kbd>. You fire on your own.';
+ document.querySelectorAll('#modes button[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE));
+ if(chat){const b=store.get(bestKey());$('stats').lastElementChild.querySelector('b').textContent=b||0;$('oBest').textContent=b&&!running&&$('oScore').hidden?'Your best at these settings: '+b:$('oBest').textContent}
+ draw();
+}
+for(const [id,set] of [['spd',v=>{SPEED=v;store.set('pr-speed',v)}],['lns',v=>{LANES=v;store.set('pr-lanes',v)}]])
+ $(id).addEventListener('input',e=>{if(running){applySettings();return}binding=-1;set(+e.target.value);applySettings()});
+let running=false,notes=[],fx=[],score=0,combo=0,read=0,idx=0,lap=0,t0=0,now=0,raf=0,nextT=0,laneFree=[],held=[],W=0,H=0,dpr=1,lost=null;
+function mult(){return Math.min(5,1+Math.floor(combo/8))}
+function hud(){$('score').textContent=score;$('mult').textContent=mult()>1?'x'+mult()+' streak':''}
+function size(){dpr=Math.min(2,devicePixelRatio||1);W=board.clientWidth;H=board.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);if(!running)draw()}
+const ro=new ResizeObserver(size);ro.observe(board);
+// geometry
+const geo=()=>({hy:H*(MODE==='piano'?.84:.86),vy:H*.12,lw:Math.min(W/L*.98,MODE==='piano'?1e9:W*.3),cxm:W/2});
+function proj(p){// p: 0 at horizon .. 1 at hit line (can exceed 1)
+ const z=(1-p)*ZMAX,s=1/(1+z),s0=1/(1+ZMAX),k=(s-s0)/(1-s0);const g=geo();
+ return {s,y:g.vy+(g.hy-g.vy)*k}}
+function laneX(l,s){const g=geo();return g.cxm+(l-(L-1)/2)*g.lw*s}
+function approach(){const f=sf(),k=MODE==='shoot'?1.7:MODE==='race'?1.15:1;return k*Math.max(.95/f,(2.3-chat.intensity*.35)/f-now*.012*f*.6-lap*.15)}
+function pOf(t){return 1-(t-now)/approach()}
+function showIntro(){
+ if(running)return;paused=false;$('quit').hidden=true;$('pause').hidden=true;
+ $('over').hidden=false;$('oScore').hidden=true;$('share').hidden=true;$('copy').hidden=true;
+ $('oTitle').textContent=chat?MNAME[MODE]+': '+chat.title:'Load a chat to play';
+ $('oSub').textContent=chat?({piano:'Messages fly toward you. Tap short ones like “ok”. Press and hold long ones until they are fully read. One missed message ends the run.',race:'You’re driving into the chat. Messages are roadblocks, and long ones block two lanes. Switch lanes to dodge them. One crash ends the run.',shoot:'Messages are coming for you. Aim and blast them before they reach you. Long messages take more hits. If one gets through, the run ends.'})[MODE]:'Export a chat from WhatsApp, Telegram, Instagram, Messenger, Snapchat or Discord and load it. Each message becomes a bubble flying toward you.';
+ $('play').hidden=!chat;$('demo').hidden=!!chat;$('pick').hidden=!!chat;
+ const b=chat&&store.get(bestKey());$('oBest').textContent=b?'Your best on this chat: '+b:'';
+ $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];draw();
+}
+let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
+function gapAfter(t,extra){const nx=chat.msgs[idx+1]||chat.msgs[0],g=nx.gap;
+ const speedUp=Math.max(.45,1-now*.006*sf()-lap*.1)/sf()*(4/Math.max(4,L))**.3;
+ const base=g<=15?.22:g<=60?.38:g<=300?.6:.85;return t+base*speedUp*(1-chat.intensity*.35)*extra}
+function scheduleAlt(m){// returns false when it had to wait (nextT moved), true when the message was placed
+ const len=[...m.text].length;
+ if(MODE==='race'){
+  const span=L>=3&&len>40?2:1;
+  recent=recent.filter(r=>r.t>nextT-.6);
+  const blocked=new Set();for(const r of recent)if(Math.abs(r.t-nextT)<.5)for(let i=0;i<r.span;i++)blocked.add(r.lane+i);
+  const opts=[];for(let l=0;l<=L-span;l++){let ok=true;const b=new Set(blocked);for(let i=0;i<span;i++){if(laneFree[l+i]>nextT)ok=false;b.add(l+i)}if(ok&&b.size<=L-1)opts.push(l)}
+  if(!opts.length){nextT+=.15;return false}
+  const lane=opts[Math.floor(Math.random()*opts.length)],t=nextT;
+  notes.push({m,lane,span,t,hold:0,state:0});recent.push({t,lane,span});for(let i=0;i<span;i++)laneFree[lane+i]=t+.3;
+  nextT=gapAfter(t,1.15);return true}
+ // shoot
+ const hp=Math.min(12,1+Math.floor(len/10));
+ const free=[...Array(L).keys()].filter(l=>laneFree[l]<=nextT);
+ if(!free.length){nextT+=.15;return false}
+ const lane=free[Math.floor(Math.random()*free.length)],t=nextT;
+ notes.push({m,lane,span:1,t,hold:0,state:0,hp,hp0:hp});laneFree[lane]=t+.35;
+ nextT=gapAfter(t,1+hp*.12);return true;
+}
+function schedule(){
+ while(nextT<now+approach()+.3){
+  if(idx>=chat.msgs.length){idx=0;lap++}
+  if(MODE!=='piano'){if(!scheduleAlt(chat.msgs[idx]))continue;idx++;continue}
+  const m=chat.msgs[idx++];const len=[...m.text].length;
+  const hold=len>TAP_MAX?Math.min(2.6,.25+len*.022):0;
+  const free=[...Array(L).keys()].filter(l=>laneFree[l]<=nextT-.08);
+  const opts=free.length?free:[laneFree.indexOf(Math.min(...laneFree))];
+  const duo=L===2&&chat.people.length===2&&chat.me;
+  const lane=duo?(m.who===chat.me?1:0):opts[Math.floor(Math.random()*opts.length)];
+  const t=Math.max(nextT,laneFree[lane]+.08);
+  notes.push({m,lane,t,hold,state:0});laneFree[lane]=t+hold+.12;
+  const nx=chat.msgs[idx]||chat.msgs[0],g=nx.gap;
+  const speedUp=Math.max(.45,1-now*.006*sf()-lap*.1)/sf()*(4/Math.max(4,L))**.3;
+  const base=g<=15?.22:g<=60?.38:g<=300?.6:.85;
+  nextT=t+base*speedUp*(1-chat.intensity*.35)+(Math.random()<.5?hold*.5:0);
+ }
+}
+let ac=null,SOUND=store.get('pr-sound')!=='0';const kd=new Set();
+const SEMI=[0,2,4,5,7,9,11,12,14,16];
+function audio(){if(!SOUND)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function voice(l,sustain){
+ if(!SOUND||!ac)return null;
+ const f=261.63*2**(SEMI[l%10]/12),t=ac.currentTime,g=ac.createGain(),o1=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain();
+ o1.type='triangle';o1.frequency.value=f;o2.type='sine';o2.frequency.value=f*2;g2.gain.value=.25;
+ o1.connect(g);o2.connect(g2);g2.connect(g);g.connect(ac.destination);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.006);
+ g.gain.exponentialRampToValueAtTime(sustain?.09:.0001,t+(sustain?.35:.7));
+ o1.start(t);o2.start(t);
+ const stop=()=>{try{const u=ac.currentTime;g.gain.cancelScheduledValues(u);g.gain.setValueAtTime(g.gain.value,u);g.gain.exponentialRampToValueAtTime(.0001,u+.25);o1.stop(u+.3);o2.stop(u+.3)}catch(e){}};
+ if(!sustain){o1.stop(t+.75);o2.stop(t+.75)}
+ return stop;
+}
+let counting=false;
+function start(){
+ if(paused)return resume();
+ if(!chat||running||counting)return;size();audio();
+ $('over').hidden=true;$('quit').hidden=true;notes=[];fx=[];lost=null;score=0;combo=0;hud();draw();
+ countdown(begin);
+}
+function countdown(then){
+ counting=true;board.classList.add('playing');const c=$('count');let k=3;c.hidden=false;
+ const tick=()=>{if(!counting)return;if(k===0){c.textContent='Go';setTimeout(()=>{c.hidden=true;if(counting){counting=false;then()}},400);return}
+  c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
+ tick();
+}
+let paused=false,pauseAt=0;
+function pause(){
+ if(!running)return;running=false;if(!paused)pauseAt=performance.now();paused=true;cancelAnimationFrame(raf);
+ for(const n of notes)if(n.state===1)finish(n,1);// a message you were holding counts as read
+ held=Array(L).fill(null);ptr.clear();kd.clear();pv=0;hud();draw();
+ $('pause').hidden=true;
+ $('over').hidden=false;$('oTitle').textContent='Paused';$('oSub').textContent=`${read} messages so far. Take your time.`;
+ $('oScore').hidden=false;$('oScore').textContent=score;$('oBest').textContent='';
+ $('play').hidden=false;$('play').textContent='Resume';$('quit').hidden=false;$('share').hidden=true;$('copy').hidden=true;$('demo').hidden=true;$('pick').hidden=true;$('keys').hidden=true;$('play').focus();
+}
+function resume(){
+ if(!paused||counting)return;audio();$('over').hidden=true;$('quit').hidden=true;
+ countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step)});
+}
+function quit(){if(!paused)return;paused=false;$('quit').hidden=true;notes=[];showIntro()}
+function begin(){
+ applySettings();notes=[];fx=[];score=0;combo=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
+ recent=[];car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
+ t0=performance.now();now=0;raf=requestAnimationFrame(step);
+}
+const WIN=.2;
+let lastTs=0;
+function step(ts){
+ const dt=lastTs?Math.min(.05,(ts-lastTs)/1000):0;lastTs=ts;
+ now=(ts-t0)/1000;schedule();
+ if(MODE==='race'){
+  carX+=(car-carX)*Math.min(1,dt*16);
+  for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
+   if(p>.94&&p<1.03&&Math.abs(carX-c)<n.span/2+.22)return lose(n);
+   if(p>=1.03){n.state=2;n.keep=now;read++;combo++;score+=mult();hud()}}
+  notes=notes.filter(n=>n.state<2&&pOf(n.t)<1.3);draw();raf=requestAnimationFrame(step);return}
+ if(MODE==='shoot'){
+  px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
+  fireT-=dt;if(fireT<=0){fireT=.1;bullets.push({x:px,p:1.02})}
+  for(const b of bullets)b.p-=dt*1.9;
+  for(const b of bullets){if(b.dead)continue;
+   for(const n of notes){if(n.state)continue;const pn=pOf(n.t);
+    if(Math.abs(b.x-n.lane)<.42&&b.p<=pn+.02&&b.p>=pn-.1){b.dead=1;n.hp--;n.flash=now;
+     if(n.hp<=0){n.state=2;n.keep=now+.2;read++;combo++;voice(n.lane,false);award(n.hp0*mult(),n.lane,n.hp0>2?'+'+n.hp0*mult():'')}break}}}
+  bullets=bullets.filter(b=>!b.dead&&b.p>-.02);
+  for(const n of notes)if(!n.state&&pOf(n.t)>=1)return lose(n);
+  notes=notes.filter(n=>n.state<2||n.keep>now);fx=fx.filter(f=>f.end>now);
+  draw();raf=requestAnimationFrame(step);return}
+ for(const n of notes){
+  if(n.state===0&&now>n.t+WIN){return lose(n,'miss')}
+  if(n.state===1&&now>=n.t+n.hold){finish(n,1)}
+ }
+ notes=notes.filter(n=>n.state<2||n.keep>now);
+ fx=fx.filter(f=>f.end>now);
+ draw();raf=requestAnimationFrame(step);
+}
+function award(pts,lane,label){score+=pts;hud();fx.push({lane,end:now+.45,start:now,label})}
+function finish(n,q){// q: fraction held
+ n.state=2;n.keep=now+.05;held[n.lane]=held[n.lane]===n?null:held[n.lane];if(n.stopV){n.stopV();n.stopV=null}
+ read++;
+ if(q>=.999){combo++;award((1+Math.round(n.hold*2))*mult(),n.lane,n.hold?'read':'')}
+ else{combo=0;award(Math.max(1,Math.round(q*(1+n.hold*2))),n.lane,'cut short')}
+}
+function press(lane){
+ if(!running||held[lane])return;if(SOUND&&(!ac||ac.state!=='running'))audio();
+ let best=null;
+ for(const n of notes)if(n.state===0&&n.lane===lane&&Math.abs(n.t-now)<=WIN&&(!best||n.t<best.t))best=n;
+ if(!best){combo=0;hud();fx.push({lane,end:now+.25,start:now,label:'',empty:1});return}
+ if(!best.hold){best.state=2;best.keep=now;read++;combo++;voice(lane,false);award(mult(),lane,'');return}
+ best.state=1;best.pressAt=now;held[lane]=best;best.stopV=voice(lane,true);
+}
+function release(lane){
+ const n=held[lane];if(!running||!n)return;held[lane]=null;
+ const end=n.t+n.hold;
+ if(now>=end-.15)finish(n,1);else finish(n,Math.max(0,(now-n.t)/n.hold));
+}
+// pointer + keys
+const ptr=new Map();
+function laneAt(x){return Math.max(0,Math.min(L-1,Math.floor((x/W-.5)*L/(.98)+L/2)))}
+function aimAt(x){const g=geo();return Math.max(-.3,Math.min(L-.7,(x-g.cxm)/g.lw+(L-1)/2))}
+let swipe=null;
+board.addEventListener('pointerdown',e=>{
+ if(!running){if(!counting&&!paused)swipe={x:e.clientX,y:e.clientY};return}
+ if(e.target.closest('#over'))return;e.preventDefault();
+ const r=board.getBoundingClientRect();
+ if(MODE==='race'){const cxp=laneX(carX,1);move(e.clientX-r.left<cxp?-1:1);return}
+ if(MODE==='shoot'){px=aimAt(e.clientX-r.left);ptr.set(e.pointerId,-1);try{board.setPointerCapture(e.pointerId)}catch(_){}return}
+ const l=laneAt(e.clientX-r.left);
+ ptr.set(e.pointerId,l);try{board.setPointerCapture(e.pointerId)}catch(_){}press(l);
+});
+board.addEventListener('pointermove',e=>{if(running&&MODE==='shoot'&&(e.pointerType==='mouse'||ptr.has(e.pointerId))){const r=board.getBoundingClientRect();px=aimAt(e.clientX-r.left)}});
+board.addEventListener('pointerup',e=>{if(!swipe||running||counting)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)shiftMode(dx>0?1:-1)});
+function move(d){car=Math.max(0,Math.min(L-1,car+d))}
+function goMode(m){if(running||counting||paused||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
+ b.classList.remove('slide-l','slide-r');void b.offsetWidth;b.classList.add(d>0?'slide-r':'slide-l');
+ MODE=m;store.set('pr-mode',m);applySettings();showIntro()}
+function shiftMode(d){goMode(MODES[MODES.indexOf(MODE)+d])}
+for(const ev of['pointerup','pointercancel','lostpointercapture'])board.addEventListener(ev,e=>{if(!ptr.has(e.pointerId))return;if(MODE==='shoot'){ptr.delete(e.pointerId);return}const l=ptr.get(e.pointerId);ptr.delete(e.pointerId);release(l)});
+board.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(running&&MODE!=='piano'){const d=k==='arrowleft'||k==='a'?-1:k==='arrowright'||k==='d'?1:0;if(d){e.preventDefault();if(MODE==='race'){if(!e.repeat)move(d)}else pv=d*6}return}
+ if(!running&&!counting&&document.activeElement===document.body&&(k==='['||k===']')){shiftMode(k===']'?1:-1);return}
+ const i=keyset().indexOf(k);
+ if(i>=0&&running){e.preventDefault();if(!e.repeat){kd.add(i);press(i)}}
+ else if((e.key===' '||e.key==='Enter')&&!running&&chat&&document.activeElement===document.body){e.preventDefault();start()}
+});
+addEventListener('keyup',e=>{if(MODE==='shoot'){const k=e.key.toLowerCase();if((k==='arrowleft'||k==='a')&&pv<0||(k==='arrowright'||k==='d')&&pv>0)pv=0;return}const i=keyset().indexOf(e.key.toLowerCase());if(i>=0){kd.delete(i);release(i)}});
+// drawing
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function wrap(t,maxW,maxL){const w=t.split(/\s+/),out=[];let line='';
+ for(const x of w){const tryL=line?line+' '+x:x;if(cx.measureText(tryL).width>maxW&&line){out.push(line);line=x;if(out.length===maxL)break}else line=tryL}
+ if(out.length<maxL&&line)out.push(line);
+ if(out.length===maxL&&w.join(' ').length>out.join(' ').length){let l=out[maxL-1];while(l&&cx.measureText(l+'…').width>maxW)l=l.slice(0,-1);out[maxL-1]=l+'…'}
+ return out.map(l=>{while(cx.measureText(l).width>maxW&&l.length>1)l=l.slice(0,-2)+'…';return l})}
+// original doodle wallpaper, tinted per app. Our own drawings, not any app's artwork.
+const THEMES={
+ demo:{bg:['#3a1850','#22102e','#150a1c'],ink:'rgba(255,214,240,.07)'},
+ WhatsApp:{bg:['#17302b','#10211e','#0a1513'],ink:'rgba(214,255,236,.07)'},
+ Telegram:{bg:['#2c6a86','#1d4a63','#11293a'],ink:'rgba(220,242,255,.09)'},
+ Instagram:{bg:['#5a1d5e','#3d1240','#1e0a24'],ink:'rgba(255,220,240,.08)'},
+ 'Instagram/Messenger':{bg:['#3b2268','#251645','#120b24'],ink:'rgba(230,220,255,.08)'},
+ Messenger:{bg:['#283a8a','#1c2660','#0f1433'],ink:'rgba(220,228,255,.08)'},
+ Snapchat:{bg:['#4a4210','#2e2a0a','#171505'],ink:'rgba(255,248,200,.08)'},
+ Discord:{bg:['#33366a','#232548','#141528'],ink:'rgba(225,228,255,.08)'}};
+const patCache={};
+function doodles(ink){
+ if(patCache[ink])return patCache[ink];
+ const c=document.createElement('canvas'),S=180;c.width=c.height=S;const d=c.getContext('2d');
+ d.strokeStyle=ink;d.lineWidth=2;d.lineCap=d.lineJoin='round';
+ const bubble=(x,y,w,h)=>{d.beginPath();d.roundRect?d.roundRect(x,y,w,h,8):d.rect(x,y,w,h);d.moveTo(x+8,y+h);d.lineTo(x+4,y+h+7);d.lineTo(x+15,y+h);d.stroke()};
+ const heart=(x,y,r)=>{d.beginPath();d.moveTo(x,y+r);d.bezierCurveTo(x-r*1.6,y-r*.2,x-r*.6,y-r*1.3,x,y-r*.4);d.bezierCurveTo(x+r*.6,y-r*1.3,x+r*1.6,y-r*.2,x,y+r);d.stroke()};
+ const star=(x,y,r)=>{d.beginPath();for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,q=i%2?r*.45:r;d.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}d.closePath();d.stroke()};
+ const note=(x,y)=>{d.beginPath();d.ellipse(x,y,5,4,-.4,0,7);d.moveTo(x+5,y);d.lineTo(x+5,y-18);d.lineTo(x+13,y-14);d.stroke()};
+ const smile=(x,y,r)=>{d.beginPath();d.arc(x,y,r,0,7);d.moveTo(x-r*.5,y+r*.2);d.arc(x,y+r*.1,r*.5,Math.PI*.15,Math.PI*.85);d.moveTo(x-r*.35,y-r*.3);d.lineTo(x-r*.35,y-r*.25);d.moveTo(x+r*.35,y-r*.3);d.lineTo(x+r*.35,y-r*.25);d.stroke()};
+ const plane=(x,y)=>{d.beginPath();d.moveTo(x,y);d.lineTo(x+22,y-9);d.lineTo(x+12,y+8);d.lineTo(x+9,y+1);d.closePath();d.moveTo(x+9,y+1);d.lineTo(x+22,y-9);d.stroke()};
+ const dots=(x,y)=>{for(let i=0;i<3;i++){d.beginPath();d.arc(x+i*7,y,1.8,0,7);d.stroke()}};
+ bubble(14,16,38,22);dots(24,27);heart(120,30,9);star(78,70,10);note(150,92);smile(34,110,11);plane(92,140);bubble(126,150,34,18);star(10,166,6);heart(66,22,5);dots(140,60);
+ return patCache[ink]=cx.createPattern(c,'repeat');
+}
+function drawCar(g){// top-down racer, our own drawing
+ const x=laneX(running||lost?carX:(L-1)/2,1),w=Math.min(g.lw*.55,64),h=w*1.5,y=g.hy-h*.35;
+ cx.save();cx.translate(x,y);cx.rotate(running?(car-carX)*.25:0);
+ cx.fillStyle='#0007';rr(-w/2+4,-h/2+8,w,h,w*.3);cx.fill();
+ cx.fillStyle='#1c0b22';for(const [a,b] of [[-1,-.3],[1,-.3],[-1,.3],[1,.3]]){rr(a*w*.5-(a>0?0:w*.14),b*h-h*.11,w*.14,h*.22,3);cx.fill()}
+ const gr=cx.createLinearGradient(-w/2,0,w/2,0);gr.addColorStop(0,'#ff6b4a');gr.addColorStop(.5,'#ff9478');gr.addColorStop(1,'#e2502f');
+ cx.fillStyle=gr;rr(-w*.42,-h/2,w*.84,h,[w*.4,w*.4,w*.22,w*.22]);cx.fill();
+ cx.fillStyle='#2b1436';rr(-w*.3,-h*.22,w*.6,h*.22,w*.12);cx.fill();rr(-w*.28,h*.16,w*.56,h*.14,w*.1);cx.fill();
+ cx.fillStyle='#ffd23f';rr(-w*.06,-h*.46,w*.12,h*.3,w*.05);cx.fill();
+ cx.fillStyle='#fff6c2';cx.beginPath();cx.arc(-w*.26,-h*.44,w*.07,0,7);cx.arc(w*.26,-h*.44,w*.07,0,7);cx.fill();
+ cx.restore();
+}
+function drawShooter(g){// a little person with a blaster, our own drawing
+ const x=laneX(px,1),s=Math.min(g.lw*.5,56),y=H-8;
+ cx.fillStyle='#0006';cx.beginPath();cx.ellipse(x,y,s*.5,s*.12,0,0,7);cx.fill();
+ cx.fillStyle='#2b1436';rr(x-s*.26,y-s*.55,s*.2,s*.55,4);cx.fill();rr(x+s*.06,y-s*.55,s*.2,s*.55,4);cx.fill();
+ cx.fillStyle='#ff6b4a';rr(x-s*.38,y-s*1.25,s*.76,s*.78,[s*.3,s*.3,s*.12,s*.12]);cx.fill();
+ cx.fillStyle='#ffd23f';rr(x+s*.12,y-s*1.75,s*.16,s*.62,4);cx.fill();
+ cx.fillStyle='#ff6b4a';rr(x+s*.1,y-s*1.2,s*.2,s*.3,6);cx.fill();
+ cx.fillStyle='#c98b6b';cx.beginPath();cx.arc(x-s*.05,y-s*1.45,s*.24,0,7);cx.fill();
+ cx.fillStyle='#2b1436';cx.beginPath();cx.arc(x-s*.05,y-s*1.52,s*.25,Math.PI,0);cx.fill();
+ if(running&&fireT>.06){cx.fillStyle='#fff6c2';cx.beginPath();cx.arc(x+s*.2,y-s*1.8,s*.1,0,7);cx.fill()}
+}
+function draw(){
+ board.classList.toggle('playing',running||counting);
+ if(!W)return;const g=geo();
+ const th=THEMES[chat&&THEMES[chat.app]?chat.app:'demo'];
+ const bg=cx.createLinearGradient(0,0,0,H);th.bg.forEach((c,i)=>bg.addColorStop(i/(th.bg.length-1),c));
+ cx.fillStyle=bg;cx.fillRect(0,0,W,H);
+ cx.fillStyle=doodles(th.ink);cx.fillRect(0,0,W,H);
+ // horizon glow
+ const hg=cx.createRadialGradient(g.cxm,g.vy,0,g.cxm,g.vy,W*.6);hg.addColorStop(0,'#ff6b4a66');hg.addColorStop(1,'#ff6b4a00');cx.fillStyle=hg;cx.fillRect(0,0,W,H*.6);
+ // road
+ const far=proj(0),near=proj(1.25);
+ cx.fillStyle='#ffffff08';cx.beginPath();cx.moveTo(laneX(-.5,far.s),far.y);cx.lineTo(laneX(L-.5,far.s),far.y);cx.lineTo(laneX(L-.5,near.s),near.y);cx.lineTo(laneX(-.5,near.s),near.y);cx.fill();
+ cx.strokeStyle='#ffffff1c';cx.lineWidth=1;
+ for(let i=0;i<=L;i++){if(MODE==='race'&&i>0&&i<L)cx.setLineDash([10,14]);else cx.setLineDash([]);cx.beginPath();cx.moveTo(laneX(i-.5,far.s),far.y);cx.lineTo(laneX(i-.5,near.s),near.y);cx.stroke()}
+ // moving rungs
+ if(chat){for(let k=0;k<10;k++){const p=((k/10)+(running?now*.5:0))%1;const q=proj(p*1.2);cx.strokeStyle=`rgba(255,255,255,${.03+.07*q.s})`;cx.beginPath();cx.moveTo(laneX(-.5,q.s),q.y);cx.lineTo(laneX(L-.5,q.s),q.y);cx.stroke()}}
+ cx.setLineDash([]);
+ // piano keys: one white key per lane, black keys between them for looks
+ if(MODE==='piano'){const top=g.hy-6,kh=H-top+6,ks=keyset(),pv=[...ptr.values()];
+  for(let l=0;l<LANES;l++){const x=laneX(l,1)-g.lw/2,on=held[l]||pv.includes(l)||kd.has(l),dy=on?4:0;
+   const gr=cx.createLinearGradient(0,top,0,top+kh);gr.addColorStop(0,on?'#ffd9cf':'#fffaf3');gr.addColorStop(1,on?'#f2b3a3':'#e9ddd0');
+   cx.fillStyle='#0008';rr(x+1,top+6,g.lw-2,kh,[0,0,10,10]);cx.fill();
+   cx.fillStyle=gr;rr(x+1,top+dy,g.lw-2,kh-6,[0,0,10,10]);cx.fill();
+   cx.fillStyle=on?'#ff6b4a':'#ffffff';cx.fillRect(x+1,top+dy,g.lw-2,3);
+   cx.fillStyle='#6e4f6e';cx.font='600 13px Rubik,sans-serif';cx.textAlign='center';cx.textBaseline='alphabetic';
+   cx.fillText(keyName(ks[l]||''),x+g.lw/2,top+kh-16+dy);cx.textAlign='left'}
+  if(LANES>1)for(let l=0;l<LANES-1;l++){if(![0,1,3,4,5].includes(l%7))continue;
+   const bw=g.lw*.5,x=laneX(l,1)+g.lw/2-bw/2,bh=(H-top)*.55;
+   const gb=cx.createLinearGradient(0,top,0,top+bh);gb.addColorStop(0,'#3a2a3e');gb.addColorStop(1,'#120a16');
+   cx.fillStyle=gb;rr(x,top,bw,bh,[0,0,6,6]);cx.fill();cx.fillStyle='#ffffff22';cx.fillRect(x+3,top,bw-6,2)}}
+ // notes far to near
+ const list=notes.filter(n=>n.state<2).sort((a,b)=>b.t-a.t);
+ for(const n of list){
+  const col=chat.colorOf[n.m.who];
+  const ph=Math.min(pOf(n.t),n.state===1?1:9);
+  if(ph<-.02)continue;
+  const hp=proj(ph);
+  if(n.hold){// ribbon from head back to tail end
+   const tp=proj(Math.max(-.02,Math.min(pOf(n.t+n.hold),1)));
+   if(tp.y<hp.y){const w1=g.lw*.5*hp.s,w2=g.lw*.5*tp.s;
+    cx.fillStyle=col+(n.state===1?'cc':'66');cx.beginPath();
+    cx.moveTo(laneX(n.lane,hp.s)-w1/2,hp.y);cx.lineTo(laneX(n.lane,tp.s)-w2/2,tp.y);cx.lineTo(laneX(n.lane,tp.s)+w2/2,tp.y);cx.lineTo(laneX(n.lane,hp.s)+w1/2,hp.y);cx.fill();
+    cx.fillStyle='#ffffffaa';cx.beginPath();cx.arc(laneX(n.lane,tp.s),tp.y,Math.max(2,6*tp.s),0,7);cx.fill()}
+  }
+  const sp=n.span||1,bw=g.lw*(sp-.1)*hp.s,bh=Math.max(10,g.lw*.9*hp.s*(n.hold?.78:.55)),x=laneX(n.lane+(sp-1)/2,hp.s)-bw/2,y=hp.y-bh/2;
+  cx.fillStyle='#0006';rr(x+3*hp.s,y+6*hp.s,bw,bh,14*hp.s);cx.fill();
+  cx.fillStyle=n===lost?'#ff3b3b':col;rr(x,y,bw,bh,chat.me&&n.m.who===chat.me?[14*hp.s,14*hp.s,3*hp.s,14*hp.s]:[14*hp.s,14*hp.s,14*hp.s,3*hp.s]);cx.fill();
+  cx.fillStyle='#ffffff55';rr(x+4*hp.s,y+3*hp.s,bw-8*hp.s,4*hp.s,2*hp.s);cx.fill();
+  if(n.state===1){const q=Math.min(1,(now-n.t)/n.hold);cx.fillStyle='#1c0b2255';rr(x,y+bh-6*hp.s,bw*q,6*hp.s,3);cx.fill()}
+  if(hp.s>.28&&bw>46){const fs=Math.max(8,Math.min(15,bw*.12));cx.fillStyle='#1c0b22';cx.textBaseline='top';
+   cx.font=`600 ${fs*.85}px Rubik,sans-serif`;cx.globalAlpha=.75;cx.fillText(wrap(n.m.who,bw-14*hp.s,1)[0]||'',x+7*hp.s,y+8*hp.s);cx.globalAlpha=1;
+   cx.font=`400 ${fs}px Rubik,sans-serif`;const lines=wrap(n.m.text,bw-14*hp.s,n.hold?4:2);
+   lines.forEach((l,i)=>{const ly=y+8*hp.s+fs*1.05+i*fs*1.15;if(ly+fs<y+bh)cx.fillText(l,x+7*hp.s,ly)});
+   if(n.hold&&n.state===0){cx.font=`800 ${fs*.8}px Rubik,sans-serif`;cx.textAlign='right';cx.fillText('HOLD',x+bw-6*hp.s,y+bh-fs-4*hp.s);cx.textAlign='left'}}
+  if(n.hp0>1){cx.fillStyle='#1c0b2299';rr(x+6*hp.s,y+bh-9*hp.s,bw-12*hp.s,5*hp.s,3);cx.fill();cx.fillStyle='#ff3b5c';rr(x+6*hp.s,y+bh-9*hp.s,(bw-12*hp.s)*Math.max(0,n.hp)/n.hp0,5*hp.s,3);cx.fill()}
+  if(n.flash&&now-n.flash<.08){cx.fillStyle='#ffffff88';rr(x,y,bw,bh,14*hp.s);cx.fill()}
+ }
+ if(MODE==='race')drawCar(g);
+ if(MODE==='shoot'){for(const b of bullets){const q=proj(b.p),bx=laneX(b.x,q.s),r=Math.max(2,6*q.s);cx.fillStyle='#ffd23f';cx.beginPath();cx.arc(bx,q.y,r,0,7);cx.fill();cx.fillStyle='#ffd23f44';cx.beginPath();cx.arc(bx,q.y,r*2.2,0,7);cx.fill()}drawShooter(g)}
+ // effects
+ for(const f of fx){const k=(now-f.start)/(f.end-f.start),x=laneX(f.lane,1);
+  cx.globalAlpha=1-k;cx.strokeStyle=f.empty?'#ffffff':'#ffd23f';cx.lineWidth=3;cx.beginPath();cx.ellipse(x,g.hy,g.lw*.3*(1+k),14*(1+k),0,0,7);cx.stroke();
+  if(f.label){cx.fillStyle='#ffd23f';cx.font='800 16px Rubik,sans-serif';cx.textAlign='center';cx.fillText(f.label,x,g.hy-40-k*30);cx.textAlign='left'}
+  cx.globalAlpha=1}
+}
+function lose(n){
+ $('pause').hidden=true;
+ for(const x of notes)if(x.stopV){x.stopV();x.stopV=null}kd.clear();
+ running=false;cancelAnimationFrame(raf);lost=n;pv=0;held=Array(L).fill(null);ptr.clear();draw();
+ const prev=+(store.get(bestKey())||0),isBest=score>prev;
+ if(isBest)store.set(bestKey(),score);
+ $('stats').lastElementChild.querySelector('b').textContent=Math.max(prev,score);
+ setTimeout(()=>{
+  $('over').hidden=false;
+  $('oTitle').textContent=MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:`You left ${n.m.who} on read`;
+  const snip=n.m.text.length>60?n.m.text.slice(0,57)+'…':n.m.text;
+  $('oSub').textContent=`“${snip}”`+` · ${read} messages read`+(lap?`, ${lap} full lap${lap>1?'s':''} of the chat`:'');
+  $('oScore').hidden=false;$('oScore').textContent=score;
+  $('oBest').textContent=isBest?(prev?'New best! Old best was '+prev:'First score on this chat'):'Your best: '+prev;
+  const where=!chat.own?'the demo chat':chat.isGroup?'our group chat':'our chat';
+  const link=ARTIFACT_URL.startsWith('http')?`${ARTIFACT_URL}#beat-${score}-s${SPEED}-l${LANES}${MODE==='piano'?'':'-'+MODE}`:'';
+  const what=MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:`${read} messages read before I left ${n.m.who} on read`;
+  const msg=`I scored ${score} in on-read ${MNAME[MODE]} on ${where} at speed ${SPEED} with ${L} lane${L>1?'s':''} (${what}). Think you can beat me?${link?' '+link:''}`;
+  $('share').href='https://wa.me/?text='+encodeURIComponent(msg);$('share').hidden=false;
+  $('copy').hidden=false;$('copy').dataset.msg=msg;$('copy').textContent='Copy challenge';
+  $('play').textContent='Play again';$('play').hidden=false;$('demo').hidden=true;$('pick').hidden=true;$('keys').hidden=true;$('play').focus();
+ },700);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;
+ if(counting){counting=false;$('count').hidden=true;if(paused){running=true;pause();}else showIntro();return}
+ if(running)pause()});
+$('play').addEventListener('click',()=>paused?resume():start());
+$('quit').addEventListener('click',quit);
+$('pause').addEventListener('click',pause);
+$('pause').addEventListener('pointerdown',e=>e.stopPropagation());
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(binding>=0)return;
+ if(running&&(k==='escape'||k==='p')){e.preventDefault();pause()}
+ else if(paused&&!counting&&(k==='escape'||k==='p')){e.preventDefault();resume()}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('copy').dataset.msg);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}});
+function readHash(){
+ const m=location.hash.match(/^#beat-(\d{1,6})(?:-s([1-5])-l(10|[1-9]))?(?:-(race|shoot))?$/);
+ if(m){$('challenge').hidden=false;$('challenge').textContent=`A friend scored ${m[1]}`+(m[4]?` in ${MNAME[m[4]]}`:'')+(m[2]?` at speed ${m[2]} with ${m[3]} lanes`:'')+'. Load the same chat and beat it.';if(m[2]&&!running){SPEED=+m[2];LANES=+m[3];MODE=m[4]||'piano';applySettings()}}
+}
+addEventListener('hashchange',readHash);
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)goMode(b.dataset.m);else shiftMode(b.id==='mNext'?1:-1)});
+function boot(){$('snd').checked=SOUND;$('snd').addEventListener('change',e=>{SOUND=e.target.checked;store.set('pr-sound',SOUND?'1':'0');if(SOUND)audio()});applySettings();readHash();renderList();showIntro()}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

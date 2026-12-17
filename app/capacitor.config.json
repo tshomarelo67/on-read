@@ -1,0 +1,31 @@
+{
+  "appId": "com.onread.game",
+  "appName": "on-read",
+  "webDir": "www",
+  "backgroundColor": "#24112f",
+  "android": {
+    "backgroundColor": "#24112f"
+  },
+  "ios": {
+    "backgroundColor": "#24112f",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#24112f",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#24112f",
+      "overlaysWebView": false
+    }
+  },
+  "server": {
+    "allowNavigation": [
+      "tshomarelo67.github.io"
+    ],
+    "androidScheme": "https"
+  }
+}

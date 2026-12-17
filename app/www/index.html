@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>on-read</title>
+<style>html,body{margin:0;height:100%;background:#24112f;color:#fbeef6;font:600 18px system-ui,sans-serif;display:grid;place-items:center}</style>
+</head><body><p id="m">on-read</p>
+<script>
+// Load the live game when online so updates show without reinstalling; fall back to the copy inside the app.
+{const LIVE='https://tshomarelo67.github.io/on-read/';
+ const local=()=>location.replace('game.html'+location.hash);
+ const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),3500);
+ fetch(LIVE+'version.txt?'+Date.now(),{cache:'no-store',signal:ctl.signal}).then(r=>{clearTimeout(t);if(r.ok)location.replace(LIVE+location.hash);else local()}).catch(local);}
+</script></body></html>

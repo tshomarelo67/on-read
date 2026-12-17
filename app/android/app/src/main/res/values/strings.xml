@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">on-read</string>
+    <string name="title_activity_main">on-read</string>
+    <string name="package_name">com.onread.game</string>
+    <string name="custom_url_scheme">com.onread.game</string>
+</resources>
