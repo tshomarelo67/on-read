@@ -535,7 +535,12 @@ const geo=()=>({hy:H*(MODE==='piano'?.84:.86),vy:H*(MODE==='race'?.22:.12),lw:MO
 function proj(p){// p: 0 at horizon .. 1 at hit line (can exceed 1)
  const z=(1-p)*ZMAX,s=1/(1+z),s0=1/(1+ZMAX),k=(s-s0)/(1-s0);const g=geo();
  return {s,y:g.vy+(g.hy-g.vy)*k}}
-function laneX(l,s){const g=geo();return g.cxm+(l-(L-1)/2)*g.lw*s}
+let curv=0;const bend={a:0,b:0,t0:0,d:1};
+function bendAt(s){if(MODE!=='race'||!curv)return 0;const s0=1/(1+ZMAX),d=Math.max(0,Math.min(1,(s-s0)/(1-s0)));return curv*W*.42*(1-d)**2}
+function bendTick(){// a new bend every 3-10 s: left, right or straight, eased in over the first part
+ if(now>=bend.t0+bend.d){bend.a=curv;bend.t0=now;bend.d=3+Math.random()*7;bend.b=Math.random()<.25?0:(Math.random()<.5?-1:1)*(.35+Math.random()*.65)}
+ const u=Math.min(1,(now-bend.t0)/(bend.d*.45)),e=u*u*(3-2*u);curv=bend.a+(bend.b-bend.a)*e}
+function laneX(l,s){const g=geo();return g.cxm+(l-(L-1)/2)*g.lw*s+bendAt(s)}
 function approach(){const f=sf(),k=MODE==='shoot'?1.7:MODE==='race'?1.15:1;return k*Math.max(.95/f,(2.3-chat.intensity*.35)/f-now*.012*f*.6-lap*.15)}
 function pOf(t){return 1-(t-now)/approach()}
 function showIntro(){
@@ -756,7 +761,7 @@ function cruise(v,start){let cur=start,gs=ac.currentTime,prev=0;
 function goEngine(){if(MODE==='race'&&lc)launchGo(cdGen);else engineStart()}
 let cdGen=0;
 function countdown(then){
- counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused){crashed=0;parts=[];lost=null;car=carX=Math.floor((L-1)/2);carPv=1;carRow=0;phase=0;prevPhase=0;phaseAt=-99;landKey=-1;burnStart();draw();launchControl()}
+ counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;if(MODE==='race'&&!paused){crashed=0;parts=[];lost=null;car=carX=Math.floor((L-1)/2);carPv=1;carRow=0;phase=0;prevPhase=0;phaseAt=-99;landKey=-1;curv=0;burnStart();draw();launchControl()}
  const tick=()=>{if(!counting||my!==cdGen)return;if(k===0){c.textContent='Go';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>{if(my!==cdGen)return;c.hidden=true;if(counting){counting=false;then()}},400);return}
   c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
  tick();
@@ -778,7 +783,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;if(MODE!=='race')landKey=-1;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;forceAt=stayGap();carSince=0;phase=0;prevPhase=0;phaseAt=-99;if(MODE!=='race')landKey=-1;curv=0;bend.a=bend.b=0;bend.t0=0;bend.d=2.5;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);goEngine();nextQuip();
 }
@@ -793,7 +798,7 @@ function overheld(n){// kept holding after the message ended: no points, streak 
 let lastTs=0;
 function step(ts){
  const dt=lastTs?Math.min(.05,(ts-lastTs)/1000):0;lastTs=ts;
- now=(ts-t0)/1000;schedule();
+ now=(ts-t0)/1000;schedule();if(MODE==='race')bendTick();
  if(eng&&now-engT>.25){engT=now;eng.set((.8+SPEED*.08)*(1+Math.min(.7,now*.008)))}
  if(MODE==='race'){
   {// exception for long messages: while every neighbouring lane has a container right beside the car, the lane clock pauses
@@ -1186,9 +1191,10 @@ function drawHighway(g){
  cx.fillStyle='rgba(0,0,0,.05)';for(let d=-1;d<pb/.08+1;d++){const p0=((d*.08+flow0)%.08+.08)%.08+d*.08;if(p0<0||p0>pb)continue;if(Math.round((p0-flow0)/.08)&1)continue;const a=proj(p0),b=proj(Math.min(pb,p0+.04));cx.fillRect(0,a.y,W,b.y-a.y+.5)}
  landLayer(A,kl<1?1:0,sp=>{drawSide(sp,g,pb,ed,flow0,nf,far.y);drawProps(sp,pb,ed,flow0,nf,si)});landLayer(B,kl,sp=>{drawSide(sp,g,pb,ed,flow0,nf,far.y);drawProps(sp,pb,ed,flow0,nf,si)});
  const road=cx.createLinearGradient(0,far.y,0,H);road.addColorStop(0,'#6b6b78');road.addColorStop(.2,'#3d3d47');road.addColorStop(1,'#2a2a31');
- cx.fillStyle=road;cx.beginPath();cx.moveTo(laneX(-.5-ed,far.s),far.y);cx.lineTo(laneX(L-.5+ed,far.s),far.y);cx.lineTo(laneX(L-.5+ed,nb.s),nb.y);cx.lineTo(laneX(-.5-ed,nb.s),nb.y);cx.fill();
+ const rp=[];for(let p=0;p<pb;p+=.04)rp.push(p);rp.push(pb);
+ cx.fillStyle=road;cx.beginPath();rp.forEach((p,i)=>{const q=proj(p);cx[i?'lineTo':'moveTo'](laneX(-.5-ed,q.s),q.y)});for(let i=rp.length-1;i>=0;i--){const q=proj(rp[i]);cx.lineTo(laneX(L-.5+ed,q.s),q.y)}cx.fill();
  const quad=(l0,l1,p0,p1)=>{const a=proj(p0),b=proj(p1);cx.beginPath();cx.moveTo(laneX(l0,a.s),a.y);cx.lineTo(laneX(l1,a.s),a.y);cx.lineTo(laneX(l1,b.s),b.y);cx.lineTo(laneX(l0,b.s),b.y);cx.fill()};
- cx.fillStyle='#f4f4f4';quad(-.5-.04,-.5+.02,0,pb);quad(L-.5-.02,L-.5+.04,0,pb);
+ cx.fillStyle='#f4f4f4';for(let i=1;i<rp.length;i++){quad(-.5-.04,-.5+.02,rp[i-1],rp[i]+.002);quad(L-.5-.02,L-.5+.04,rp[i-1],rp[i]+.002)}
  const flow=chat?t/approach():0,step=.16;
  cx.fillStyle='#ffffffd0';for(let i=1;i<L;i++)for(let d=-1;d<pb/step+1;d++){const p0=((d*step+flow)%step+step)%step+d*step;if(p0<0||p0>pb)continue;quad(i-.5-.025,i-.5+.025,p0,Math.min(pb,p0+step*.45))}
  // night darkens the land and road
