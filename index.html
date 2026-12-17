@@ -916,10 +916,17 @@ function carBody(w,h,nl,sv){
  // front lid vents
  cx.fillStyle='#1b1b22';rr(-w*.2,-h*.36,w*.12,h*.05,2);cx.fill();rr(w*.08,-h*.36,w*.12,h*.05,2);cx.fill();
  // cabin: windscreen, roof, small rear window
- cx.fillStyle='#16202c';cx.beginPath();cx.moveTo(-w*.3,-h*.16);cx.lineTo(w*.3,-h*.16);cx.lineTo(w*.25,-h*.04);cx.lineTo(-w*.25,-h*.04);cx.fill();
- const rf=cx.createLinearGradient(0,-h*.04,0,h*.14);rf.addColorStop(0,'#ff8e6e');rf.addColorStop(1,'#e2502f');cx.fillStyle=rf;rr(-w*.25,-h*.04,w*.5,h*.18,w*.06);cx.fill();
- cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(-w*.09,-h*.04,w*.06,h*.18);cx.fillRect(w*.03,-h*.04,w*.06,h*.18);
- cx.fillStyle='#16202c';rr(-w*.2,h*.14,w*.4,h*.05,2);cx.fill();
+ // curvature: the nose dips away, the roof bulges up, the back falls toward the tail
+ cx.save();cx.clip(B);const lg=cx.createLinearGradient(0,-h*.5,0,h*.47);lg.addColorStop(0,'rgba(0,0,0,.32)');lg.addColorStop(.22,'rgba(0,0,0,.08)');lg.addColorStop(.42,'rgba(255,255,255,.08)');lg.addColorStop(.55,'rgba(255,255,255,.14)');lg.addColorStop(.75,'rgba(0,0,0,0)');lg.addColorStop(1,'rgba(0,0,0,.15)');cx.fillStyle=lg;cx.fillRect(-w,-h,w*2,h*2);
+  for(const [ex,ey,rx,ry] of [[-.32,-.3,.13,.13],[.32,-.3,.13,.13],[-.38,.27,.13,.16],[.38,.27,.13,.16]]){const fg2=cx.createRadialGradient(ex*w-w*.03,ey*h-h*.03,0,ex*w,ey*h,w*rx*1.4);fg2.addColorStop(0,'rgba(255,255,255,.28)');fg2.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=fg2;cx.beginPath();cx.ellipse(ex*w,ey*h,w*rx*1.4,h*ry,0,0,7);cx.fill()}
+  cx.restore();
+ cx.fillStyle='#16202c';cx.beginPath();cx.moveTo(-w*.26,-h*.09);cx.quadraticCurveTo(0,-h*.16,w*.26,-h*.09);cx.quadraticCurveTo(0,-h*.12,-w*.26,-h*.09);cx.fill();
+ const R=new Path2D();R.moveTo(-w*.26,-h*.09);R.quadraticCurveTo(0,-h*.13,w*.26,-h*.09);R.quadraticCurveTo(w*.3,h*.03,w*.23,h*.11);R.quadraticCurveTo(0,h*.13,-w*.23,h*.11);R.quadraticCurveTo(-w*.3,h*.03,-w*.26,-h*.09);
+ const rf=cx.createRadialGradient(-w*.05,-h*.02,w*.02,0,h*.01,w*.34);rf.addColorStop(0,'#ffb49c');rf.addColorStop(.55,'#ff7a57');rf.addColorStop(1,'#b8351b');cx.fillStyle=rf;cx.fill(R);
+ cx.save();cx.clip(R);cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(-w*.09,-h*.15,w*.06,h*.3);cx.fillRect(w*.03,-h*.15,w*.06,h*.3);cx.restore();cx.strokeStyle='rgba(90,20,8,.5)';cx.lineWidth=1;cx.stroke(R);
+ // rear glass sloping down to the engine cover, with a sky reflection
+ cx.beginPath();cx.moveTo(-w*.23,h*.11);cx.quadraticCurveTo(0,h*.13,w*.23,h*.11);cx.lineTo(w*.17,h*.2);cx.quadraticCurveTo(0,h*.215,-w*.17,h*.2);cx.closePath();const rg2=cx.createLinearGradient(0,h*.11,0,h*.21);rg2.addColorStop(0,'#2a3a4c');rg2.addColorStop(1,'#0e141c');cx.fillStyle=rg2;cx.fill();
+ cx.fillStyle='rgba(180,210,240,.25)';cx.beginPath();cx.moveTo(-w*.14,h*.125);cx.lineTo(-w*.02,h*.125);cx.lineTo(-w*.07,h*.19);cx.lineTo(-w*.15,h*.19);cx.fill();
  cx.fillStyle='#1b1b22';rr(-w*.46,-h*.12,w*.08,h*.04,2);cx.fill();rr(w*.38,-h*.12,w*.08,h*.04,2);cx.fill();
  // louvres on the engine cover
  cx.strokeStyle='rgba(20,20,28,.7)';cx.lineWidth=Math.max(1,w*.02);cx.beginPath();for(let i=0;i<4;i++){const yy=h*(.23+i*.045);cx.moveTo(-w*.22,yy);cx.lineTo(w*.22,yy)}cx.stroke();
