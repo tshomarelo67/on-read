@@ -80,6 +80,38 @@ button.mini{min-height:36px;padding:4px 14px;font-size:14px}
 @media(prefers-reduced-motion:reduce){#board.slide-r,#board.slide-l{animation:none}}
 #board.playing{touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* polish: shared motion + states */
+button,.btn,.chat,.kb,label.up{transition:transform .12s ease,filter .12s ease,background-color .15s ease,box-shadow .15s ease}
+button:hover,.btn:hover,label.up:hover{filter:brightness(1.08)}
+button:active,.btn:active,.chat:active,.kb:active,label.up:active{transform:scale(.96)}
+input:focus-visible,summary:focus-visible,.chat:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#over{overflow:auto}
+#over>div{max-width:440px;width:100%;margin:auto}
+#over.in>div{animation:card .32s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes card{from{transform:translateY(16px) scale(.97);opacity:0}}
+#oSub{font-size:16px}
+#how{list-style:none;padding:0;margin:16px auto 0;display:grid;gap:6px;text-align:left;max-width:380px}
+#how li{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:baseline;background:#ffffff0f;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.35;color:#fbeef6}
+#how b{text-align:center;border-radius:8px;background:var(--coral);color:#1c0b22;font-size:12px;letter-spacing:.05em;text-transform:uppercase;padding:2px 0}
+#how li:nth-child(2) b{background:var(--sun)}#how li:nth-child(3) b{background:#ff9ec7}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px auto 0;max-width:360px}
+.res div{background:#ffffff0f;border-radius:12px;padding:6px 8px}.res b{display:block;font-size:22px;line-height:1.1;color:#fff}.res span{font-size:12px;color:#d9bfd9}
+#verdict{font-weight:600;color:#fff;font-size:17px;margin:12px 0 0}
+.badge{display:inline-block;background:var(--sun);color:#1c0b22;font-weight:800;border-radius:999px;padding:2px 12px;font-size:14px}
+#over .big.new{animation:glow 1.1s ease-in-out 2}
+@keyframes glow{50%{text-shadow:0 0 28px #ffd23f}}
+#hud{align-items:flex-start}
+#score{transform-origin:left center;font-variant-numeric:tabular-nums}
+#mult{background:#1c0b22b0;border-radius:999px;padding:4px 12px;font-size:15px;margin-top:6px}
+#mult:empty{display:none}
+#mult.lost{color:#ff9d8a}
+#board.hit{animation:shake .32s}
+#flash{position:absolute;inset:0;pointer-events:none;background:#ff3b3b;opacity:0}
+#flash.on{animation:flash .55s ease-out}
+@keyframes flash{0%{opacity:.4}100%{opacity:0}}
+@media(max-width:400px){#modes .arrow{display:none}#modes button{padding:8px 14px}}
+@media(max-height:640px),(max-width:400px){#over{padding:14px}#over .big{font-size:44px;margin:2px 0}#over h2{font-size:24px}#oSub{font-size:14px}#how{margin-top:12px}#how li{grid-template-columns:46px 1fr;padding:6px 10px;font-size:13px}.res b{font-size:19px}#verdict{font-size:15px;margin-top:8px}.row{margin-top:10px;gap:8px}.row button,.row .btn{min-height:44px;padding:8px 14px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){button,.btn,.chat,.kb,label.up{transition:none}#over.in>div,#board.hit,#over .big.new{animation:none}button:active,.btn:active,.chat:active,.kb:active,label.up:active{transform:none}}
 /* app shell */
 body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 @media(max-width:820px){header{padding-top:10px}h1{font-size:34px}header p{font-size:15px;margin-top:2px}
@@ -97,22 +129,26 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
   </div>
   <div id="board" aria-label="Game board">
    <canvas id="cv"></canvas>
+   <div id="flash"></div>
    <div id="count" hidden aria-live="assertive"></div>
-   <div id="hud"><span id="score">0</span><span id="mult"></span><button type="button" id="pause" aria-label="Pause" hidden><i></i><i></i></button></div>
+   <div id="hud"><span id="score">0</span><span id="mult" aria-live="polite"></span><button type="button" id="pause" aria-label="Pause" hidden><i></i><i></i></button></div>
    <div id="over">
     <div>
      <h2 id="oTitle">Read every message</h2>
      <p id="oSub">Messages fly toward you. Tap short ones like “ok”. Press and hold long ones until they are fully read. One missed message ends the run.</p>
      <div class="big" id="oScore" hidden></div>
+     <div class="res" id="res" hidden></div>
+     <p id="verdict" hidden></p>
      <p id="oBest"></p>
      <div class="row">
       <button id="play" type="button">Start</button>
       <button class="ghost" id="quit" type="button" hidden>End run</button>
       <label class="btn" id="pick" for="file">Load a chat</label>
       <button class="ghost" id="demo" type="button">Try a demo chat</button>
-      <a class="btn ghost" id="share" target="_blank" rel="noopener" hidden>Challenge on WhatsApp</a>
-      <button class="ghost" id="copy" type="button" hidden>Copy challenge</button>
+      <a class="btn ghost" id="share" target="_blank" rel="noopener" hidden>Challenge a friend</a>
+      <button class="ghost" id="copy" type="button" hidden aria-label="Copy challenge message">Copy</button>
      </div>
+     <ul id="how"></ul>
      <p class="note" id="keys">Tap or hold the lane, or use <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd>. The longer the message, the longer you hold.</p>
     </div>
    </div>
@@ -293,7 +329,8 @@ function setChat(u){
  showIntro();
 }
 function showErr(t){$('err').textContent=t;$('err').hidden=false}
-$('chats').addEventListener('click',e=>{const b=e.target.closest('.chat');if(!b||running||counting)return;setChat(uploads[+b.dataset.i]);start()});
+function freshRun(){if(paused)quit();clearPending()}
+$('chats').addEventListener('click',e=>{const b=e.target.closest('.chat');if(!b||running||counting)return;freshRun();setChat(uploads[+b.dataset.i]);start()});
 // ---- importers: WhatsApp .txt, Telegram .json/.html, Instagram & Messenger .json, Snapchat .json, Discord .json, and .zip of any of these
 const JUNK=/^(?:.{0,60} )?(?:sent an attachment|sent a photo|sent a video|sent a voice message|sent a sticker|sent a gif|liked a message|reacted .{1,8} to (?:your|a) message|shared a story|mentioned you in (?:their|a) story)\.?$/i;
 function withGaps(msgs){msgs.sort((a,b)=>a.ts-b.ts);msgs.forEach((m,i)=>{const p=msgs[i-1];const d=p?(m.ts-p.ts)/1000:99999;m.gap=d>=0&&d<6*3600?d:99999});return msgs}
@@ -387,9 +424,9 @@ $('file').addEventListener('change',async e=>{
  let first=null;
  for(const c of found){const id=hashStr(c.app+c.msgs.length+c.msgs.slice(0,30).map(m=>m.who+m.text).join('|'));
   let u=uploads.find(x=>x.id===id);if(!u){u={id,msgs:c.msgs,...describe(c)};uploads.push(u)}first=first||u}
- setChat(first);start();
+ freshRun();setChat(first);start();
 });
-$('demo').addEventListener('click',()=>{if(running||counting)return;const msgs=parse(DEMO);setChat({id:'demo-group',msgs,title:'Demo group chat',tag:'demo',group:true,demo:true});start()});
+$('demo').addEventListener('click',()=>{if(running||counting)return;freshRun();const msgs=parse(DEMO);setChat({id:'demo-group',msgs,title:'Demo group chat',tag:'demo',group:true,demo:true});start()});
 
 // game: messages travel toward the player down 4 lanes in perspective
 const board=$('board'),cv=$('cv'),cx=cv.getContext('2d');
@@ -425,7 +462,7 @@ for(const [id,set] of [['spd',v=>{SPEED=v;store.set('pr-speed',v)}],['lns',v=>{L
  $(id).addEventListener('input',e=>{if(running){applySettings();return}binding=-1;set(+e.target.value);applySettings()});
 let running=false,notes=[],fx=[],score=0,combo=0,read=0,idx=0,lap=0,t0=0,now=0,raf=0,nextT=0,laneFree=[],held=[],W=0,H=0,dpr=1,lost=null;
 function mult(){return Math.min(5,1+Math.floor(combo/8))}
-function hud(){$('score').textContent=score;$('mult').textContent=mult()>1?'x'+mult()+' streak':''}
+let shown=0;function hud(){const sc=$('score');if(score!==shown){sc.textContent=score;if(score>shown)pop(sc,1.18);shown=score}const m=$('mult'),lost=performance.now()<lostT;m.classList.toggle('lost',lost);m.textContent=lost?'streak lost':mult()>1?'x'+mult()+' streak':''}
 function size(){dpr=Math.min(2,devicePixelRatio||1);W=board.clientWidth;H=board.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);if(!running)draw()}
 const ro=new ResizeObserver(size);ro.observe(board);
 // geometry
@@ -440,12 +477,27 @@ function showIntro(){
  if(running)return;paused=false;$('quit').hidden=true;$('pause').hidden=true;
  $('over').hidden=false;$('oScore').hidden=true;$('share').hidden=true;$('copy').hidden=true;
  $('oTitle').textContent=chat?MNAME[MODE]+': '+chat.title:'Load a chat to play';
- $('oSub').textContent=chat?({piano:'Messages fly toward you. Tap short ones like “ok”. Press and hold long ones until they are fully read. One missed message ends the run.',race:'You’re driving into the chat. Messages are roadblocks, and long ones block two lanes. Switch lanes to dodge them. One crash ends the run.',shoot:'You’re flying a spaceship through the chat. Aim and blast the messages before they reach you. Long messages take more hits. If one gets through, the run ends.'})[MODE]:'Export a chat from WhatsApp, Telegram, Instagram, Messenger, Snapchat or Discord and load it. '+({piano:'Every message turns into a note you play on the keys.',race:'Every message turns into a roadblock on the road ahead.',shoot:'Every message turns into a target in deep space.'})[MODE];
+ $('oSub').textContent=TAG[MODE]+(chat?'':' Load a chat from WhatsApp, Telegram, Instagram, Messenger, Snapchat or Discord.');
+ $('how').innerHTML=HOW[MODE].map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('');$('how').hidden=false;$('res').hidden=true;$('verdict').hidden=true;$('oScore').classList.remove('new');
+ clearPending();showOver();
  $('play').hidden=!chat;$('demo').hidden=!!chat;$('pick').hidden=!!chat;
  const b=chat&&store.get(bestKey());$('oBest').textContent=b?'Your best on this chat: '+b:'';
  $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];draw();
 }
 let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
+const HOW={
+ piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Stray taps break the streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
+ race:[['Do','Switch lanes to dodge every message. Long ones block two lanes.'],['Score','Points for every message you dodge. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Hit one and the run is over.']],
+ shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
+const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
+let resultsT=0,bestCombo=0,lostT=0;
+function clearPending(){if(resultsT){clearTimeout(resultsT);resultsT=0}}
+function showOver(){const o=$('over');o.hidden=false;o.classList.remove('in');void o.offsetWidth;o.classList.add('in')}
+function bump(lane){combo++;if(combo>bestCombo)bestCombo=combo;if(combo%8===0&&combo<=32){fx.push({lane,start:now,end:now+.9,label:'x'+mult()+' streak!',big:1,noRing:1});pop($('mult'),1.35)}}
+function breakStreak(){if(combo>=8){lostT=performance.now()+900;setTimeout(hud,950)}combo=0}
+function pop(el,k){if(RM.matches||!el.animate)return;el.animate([{transform:'scale('+k+')'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'})}
 function gapAfter(t,extra){const nx=chat.msgs[idx+1]||chat.msgs[0],g=nx.gap;
  const speedUp=Math.max(.45,1-now*.006*sf()-lap*.1)/sf()*(4/Math.max(4,L))**.3;
  const base=g<=15?.22:g<=60?.38:g<=300?.6:.85;return t+base*speedUp*(1-chat.intensity*.35)*extra}
@@ -504,13 +556,14 @@ function voice(l,sustain){
 let counting=false;
 function start(){
  if(paused)return resume();
- if(!chat||running||counting)return;size();audio();
+ if(!chat||running||counting||resultsT)return;size();audio();
  $('over').hidden=true;$('quit').hidden=true;notes=[];fx=[];lost=null;score=0;combo=0;hud();draw();
  countdown(begin);
 }
+let cdGen=0;
 function countdown(then){
- counting=true;board.classList.add('playing');const c=$('count');let k=3;c.hidden=false;
- const tick=()=>{if(!counting)return;if(k===0){c.textContent='Go';setTimeout(()=>{c.hidden=true;if(counting){counting=false;then()}},400);return}
+ counting=true;board.classList.add('playing');const c=$('count'),my=++cdGen;let k=3;c.hidden=false;
+ const tick=()=>{if(!counting||my!==cdGen)return;if(k===0){c.textContent='Go';c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');setTimeout(()=>{if(my!==cdGen)return;c.hidden=true;if(counting){counting=false;then()}},400);return}
   c.textContent=k;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');k--;setTimeout(tick,750)};
  tick();
 }
@@ -520,8 +573,8 @@ function pause(){
  for(const n of notes)if(n.state===1)finish(n,1);// a message you were holding counts as read
  held=Array(L).fill(null);ptr.clear();kd.clear();pv=0;hud();draw();
  $('pause').hidden=true;
- $('over').hidden=false;$('oTitle').textContent='Paused';$('oSub').textContent=`${read} messages so far. Take your time.`;
- $('oScore').hidden=false;$('oScore').textContent=score;$('oBest').textContent='';
+ showOver();$('how').hidden=true;$('res').hidden=true;$('verdict').hidden=true;$('oTitle').textContent='Paused';$('oSub').textContent=`${read} messages so far. Take your time.`;
+ $('oScore').hidden=false;$('oScore').dataset.gen=(+$('oScore').dataset.gen||0)+1;$('oScore').textContent=score;$('oScore').classList.remove('new');$('oBest').textContent='';
  $('play').hidden=false;$('play').textContent='Resume';$('quit').hidden=false;$('share').hidden=true;$('copy').hidden=true;$('demo').hidden=true;$('pick').hidden=true;$('keys').hidden=true;$('play').focus();
 }
 function resume(){
@@ -530,7 +583,7 @@ function resume(){
 }
 function quit(){if(!paused)return;paused=false;$('quit').hidden=true;notes=[];showIntro()}
 function begin(){
- applySettings();notes=[];fx=[];score=0;combo=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
+ applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
  recent=[];car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);
@@ -544,7 +597,7 @@ function step(ts){
   carX+=(car-carX)*Math.min(1,dt*16);
   for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
    if(p>.94&&p<1.03&&Math.abs(carX-c)<n.span/2+.22)return lose(n);
-   if(p>=1.03){n.state=2;n.keep=now;read++;combo++;score+=mult();hud()}}
+   if(p>=1.03){n.state=2;n.keep=now;read++;bump(n.lane);award(mult(),n.lane+(n.span-1)/2,'',1)}}
   notes=notes.filter(n=>n.state<2&&pOf(n.t)<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
@@ -553,7 +606,7 @@ function step(ts){
   for(const b of bullets){if(b.dead)continue;
    for(const n of notes){if(n.state)continue;const pn=pOf(n.t);
     if(Math.abs(b.x-n.lane)<.42&&b.p<=pn+.02&&b.p>=pn-.1){b.dead=1;n.hp--;n.flash=now;
-     if(n.hp<=0){n.state=2;n.keep=now+.2;read++;combo++;voice(n.lane,false);award(n.hp0*mult(),n.lane,n.hp0>2?'+'+n.hp0*mult():'')}break}}}
+     if(n.hp<=0){n.state=2;n.keep=now+.2;read++;bump(n.lane);voice(n.lane,false);award(n.hp0*mult(),n.lane,n.hp0>2?'Shot down':'')}break}}}
   bullets=bullets.filter(b=>!b.dead&&b.p>-.02);
   for(const n of notes)if(!n.state&&pOf(n.t)>=1)return lose(n);
   notes=notes.filter(n=>n.state<2||n.keep>now);fx=fx.filter(f=>f.end>now);
@@ -566,20 +619,21 @@ function step(ts){
  fx=fx.filter(f=>f.end>now);
  draw();raf=requestAnimationFrame(step);
 }
-function award(pts,lane,label){score+=pts;hud();fx.push({lane,end:now+.45,start:now,label})}
+function award(pts,lane,label,noRing){score+=pts;hud();fx.push({lane,end:now+.6,start:now,label,pts,noRing})}
 function finish(n,q){// q: fraction held
  n.state=2;n.keep=now+.05;held[n.lane]=held[n.lane]===n?null:held[n.lane];if(n.stopV){n.stopV();n.stopV=null}
  read++;
- if(q>=.999){combo++;award((1+Math.round(n.hold*2))*mult(),n.lane,n.hold?'read':'')}
- else{combo=0;award(Math.max(1,Math.round(q*(1+n.hold*2))),n.lane,'cut short')}
+ if(q>=.999){bump(n.lane);award((1+Math.round(n.hold*2))*mult()+(n.perfect?1:0),n.lane,n.perfect?'Perfect read':'Read')}
+ else{breakStreak();award(Math.max(1,Math.round(q*(1+n.hold*2))),n.lane,'Cut short')}
 }
 function press(lane){
  if(!running||held[lane])return;if(SOUND&&(!ac||ac.state!=='running'))audio();
  let best=null;
  for(const n of notes)if(n.state===0&&n.lane===lane&&Math.abs(n.t-now)<=WIN&&(!best||n.t<best.t))best=n;
- if(!best){combo=0;hud();fx.push({lane,end:now+.25,start:now,label:'',empty:1});return}
- if(!best.hold){best.state=2;best.keep=now;read++;combo++;voice(lane,false);award(mult(),lane,'');return}
- best.state=1;best.pressAt=now;held[lane]=best;best.stopV=voice(lane,true);
+ if(!best){breakStreak();hud();fx.push({lane,end:now+.25,start:now,label:'',empty:1});return}
+ const perfect=Math.abs(best.t-now)<=.07;
+ if(!best.hold){best.state=2;best.keep=now;read++;bump(lane);voice(lane,false);award(mult()+(perfect?1:0),lane,perfect?'Perfect':'Good');return}
+ best.perfect=perfect;best.state=1;best.pressAt=now;held[lane]=best;best.stopV=voice(lane,true);
 }
 function release(lane){
  const n=held[lane];if(!running||!n)return;held[lane]=null;
@@ -603,7 +657,7 @@ board.addEventListener('pointerdown',e=>{
 board.addEventListener('pointermove',e=>{if(running&&MODE==='shoot'&&(e.pointerType==='mouse'||ptr.has(e.pointerId))){const r=board.getBoundingClientRect();px=aimAt(e.clientX-r.left)}});
 board.addEventListener('pointerup',e=>{if(!swipe||running||counting)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)shiftMode(dx>0?1:-1)});
 function move(d){car=Math.max(0,Math.min(L-1,car+d))}
-function goMode(m){if(running||counting||paused||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
+function goMode(m){if(running||counting||paused||resultsT||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
  b.classList.remove('slide-l','slide-r');void b.offsetWidth;b.classList.add(d>0?'slide-r':'slide-l');
  MODE=m;store.set('pr-mode',m);applySettings();showIntro()}
 function shiftMode(d){goMode(MODES[MODES.indexOf(MODE)+d])}
@@ -729,7 +783,7 @@ function draw(){
   const col=chat.colorOf[n.m.who];
   const ph=Math.min(pOf(n.t),n.state===1?1:9);
   if(ph<-.02)continue;
-  const hp=proj(ph);
+  const hp=proj(ph);cx.globalAlpha=Math.max(0,Math.min(1,(ph+.02)*6));
   if(n.hold){// ribbon from head back to tail end
    const tp=proj(Math.max(-.02,Math.min(pOf(n.t+n.hold),1)));
    if(tp.y<hp.y){const w1=g.lw*.5*hp.s,w2=g.lw*.5*tp.s;
@@ -749,38 +803,52 @@ function draw(){
    if(n.hold&&n.state===0){cx.font=`800 ${fs*.8}px Rubik,sans-serif`;cx.textAlign='right';cx.fillText('HOLD',x+bw-6*hp.s,y+bh-fs-4*hp.s);cx.textAlign='left'}}
   if(n.hp0>1){cx.fillStyle='#1c0b2299';rr(x+6*hp.s,y+bh-9*hp.s,bw-12*hp.s,5*hp.s,3);cx.fill();cx.fillStyle='#ff3b5c';rr(x+6*hp.s,y+bh-9*hp.s,(bw-12*hp.s)*Math.max(0,n.hp)/n.hp0,5*hp.s,3);cx.fill()}
   if(n.flash&&now-n.flash<.08){cx.fillStyle='#ffffff88';rr(x,y,bw,bh,14*hp.s);cx.fill()}
+  cx.globalAlpha=1;
  }
  if(MODE==='race')drawCar(g);
  if(MODE==='shoot'){cx.lineCap='round';for(const b of bullets){const q=proj(b.p),q2=proj(Math.min(1.05,b.p+.04)),bx=laneX(b.x,q.s),bx2=laneX(b.x,q2.s),w=Math.max(2,5*q.s);cx.strokeStyle='#8fd3ff55';cx.lineWidth=w*2.6;cx.beginPath();cx.moveTo(bx,q.y);cx.lineTo(bx2,q2.y);cx.stroke();cx.strokeStyle='#e8fbff';cx.lineWidth=w;cx.beginPath();cx.moveTo(bx,q.y);cx.lineTo(bx2,q2.y);cx.stroke()}cx.lineCap='butt';drawShooter(g)}
- // effects
- for(const f of fx){const k=(now-f.start)/(f.end-f.start),x=laneX(f.lane,1);
-  cx.globalAlpha=1-k;cx.strokeStyle=f.empty?'#ffffff':'#ffd23f';cx.lineWidth=3;cx.beginPath();cx.ellipse(x,g.hy,g.lw*.3*(1+k),14*(1+k),0,0,7);cx.stroke();
-  if(f.label){cx.fillStyle='#ffd23f';cx.font='800 16px Rubik,sans-serif';cx.textAlign='center';cx.fillText(f.label,x,g.hy-40-k*30);cx.textAlign='left'}
-  cx.globalAlpha=1}
+ // effects: rings at the hit line, labels and points that rise and fade
+ for(const f of fx){const k=Math.min(1,(now-f.start)/(f.end-f.start)),x=laneX(f.lane,1),rise=RM.matches?0:k*34,y0=MODE==='piano'?g.hy:g.hy-30;
+  cx.globalAlpha=Math.max(0,1-k);
+  if(!f.noRing){cx.strokeStyle=f.empty?'#ffffff':'#ffd23f';cx.lineWidth=3;cx.beginPath();cx.ellipse(x,y0,g.lw*.3*(1+k*.8),14*(1+k*.8),0,0,7);cx.stroke()}
+  cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineWidth=4;cx.strokeStyle='#1c0b22';cx.lineJoin='round';
+  if(f.big){const sc=RM.matches?1:1+.25*Math.max(0,1-k*4);cx.font=`800 ${Math.round(26*sc)}px Rubik,sans-serif`;cx.strokeText(f.label,W/2,H*.32-rise);cx.fillStyle='#ffd23f';cx.fillText(f.label,W/2,H*.32-rise)}
+  else{let ly=y0-44-rise;
+   if(f.label){cx.font='800 15px Rubik,sans-serif';cx.fillStyle=/Perfect/.test(f.label)?'#ffd23f':/Cut/.test(f.label)?'#ff9d8a':'#ffffff';cx.strokeText(f.label,x,ly);cx.fillText(f.label,x,ly);ly-=18}
+   if(f.pts){cx.font='800 18px Rubik,sans-serif';cx.fillStyle='#ffffff';cx.strokeText('+'+f.pts,x,ly);cx.fillText('+'+f.pts,x,ly)}}
+  cx.textAlign='left';cx.globalAlpha=1}
 }
 function lose(n){
  $('pause').hidden=true;
  for(const x of notes)if(x.stopV){x.stopV();x.stopV=null}kd.clear();
  running=false;cancelAnimationFrame(raf);lost=n;pv=0;held=Array(L).fill(null);ptr.clear();draw();
+ const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');
+ if(!RM.matches){board.classList.remove('hit');void board.offsetWidth;board.classList.add('hit')}
+ if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}
+ const survived=now;
  const prev=+(store.get(bestKey())||0),isBest=score>prev;
  if(isBest)store.set(bestKey(),score);
  $('stats').lastElementChild.querySelector('b').textContent=Math.max(prev,score);
- setTimeout(()=>{
-  $('over').hidden=false;
+ clearPending();resultsT=setTimeout(()=>{resultsT=0;
+  showOver();$('how').hidden=true;
   $('oTitle').textContent=MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:`You left ${n.m.who} on read`;
   const snip=n.m.text.length>60?n.m.text.slice(0,57)+'…':n.m.text;
-  $('oSub').textContent=`“${snip}”`+` · ${read} messages read`+(lap?`, ${lap} full lap${lap>1?'s':''} of the chat`:'');
-  $('oScore').hidden=false;$('oScore').textContent=score;
-  $('oBest').textContent=isBest?(prev?'New best! Old best was '+prev:'First score on this chat'):'Your best: '+prev;
+  $('oSub').textContent=`“${snip}”`+(lap?` · ${lap} full lap${lap>1?'s':''} of the chat`:'');
+  const sc=$('oScore');sc.hidden=false;sc.classList.toggle('new',isBest&&prev>0);countUp(sc,score);
+  $('res').hidden=false;$('res').innerHTML=`<div><b>${read}</b><span>${MODE==='race'?'dodged':MODE==='shoot'?'shot down':'read'}</span></div><div><b>${bestCombo}</b><span>best streak</span></div><div><b>${Math.floor(survived)}s</b><span>survived</span></div>`;
+  const v=$('verdict');v.hidden=false;v.textContent=VERDICT.filter(x=>read>=x[0]).pop()[1];
+  $('oBest').innerHTML=isBest?(prev?'<span class="badge">New best</span> Old best was '+prev:'<span class="badge">First score</span> on this chat at these settings'):'Your best: '+prev;
   const where=!chat.own?'the demo chat':chat.isGroup?'our group chat':'our chat';
   const link=ARTIFACT_URL.startsWith('http')?`${ARTIFACT_URL}#beat-${score}-s${SPEED}-l${LANES}${MODE==='piano'?'':'-'+MODE}`:'';
   const what=MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:`${read} messages read before I left ${n.m.who} on read`;
   const msg=`I scored ${score} in on-read ${MNAME[MODE]} on ${where} at speed ${SPEED}, difficulty ${LANES} (${what}). Think you can beat me?${link?' '+link:''}`;
   $('share').href='https://wa.me/?text='+encodeURIComponent(msg);$('share').hidden=false;
-  $('copy').hidden=false;$('copy').dataset.msg=msg;$('copy').textContent='Copy challenge';
+  $('copy').hidden=false;$('copy').dataset.msg=msg;$('copy').textContent='Copy';
   $('play').textContent='Play again';$('play').hidden=false;$('demo').hidden=true;$('pick').hidden=true;$('keys').hidden=true;$('play').focus();
- },700);
+ },RM.matches?300:800);
 }
+function countUp(el,to){if(RM.matches||to<=0){el.textContent=to;return}const t0=performance.now(),d=Math.min(900,300+to*4),my=el.dataset.gen=(+el.dataset.gen||0)+1;
+ const f=ts=>{if(+el.dataset.gen!==my)return;const k=Math.min(1,(ts-t0)/d);el.textContent=Math.round(to*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;
  if(counting){counting=false;$('count').hidden=true;if(paused){running=true;pause();}else showIntro();return}
  if(running)pause()});
