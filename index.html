@@ -63,6 +63,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
 #me{margin-top:12px}#me>span{font-weight:600}#me div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #keymap{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .kb{min-width:44px;min-height:44px;padding:6px 10px;border-radius:10px;background:#2e1640;color:#fbeef6;font-weight:800}
+.kb small{font-weight:600;font-size:12px;color:#c9a9c9}.kb.wait small{color:#1c0b22}
 .kb.wait{background:var(--sun);color:#1c0b22}
 button.mini{min-height:36px;padding:4px 14px;font-size:14px}
 #quip{margin:-4px 0 8px;color:#c9a9c9;font-size:16px;min-height:1.5em}
@@ -179,9 +180,9 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
    <input type="range" id="lns" min="1" max="10" step="1" value="4">
    <div class="ticks"><span id="lnsLo">1</span><span id="lnsHi">10</span></div>
    <label class="set" for="snd"><span>Sound</span><input type="checkbox" id="snd" checked></label>
-   <div class="set"><span>Piano keys, left to right</span><button type="button" class="ghost mini" id="keyreset">Reset</button></div>
+   <div id="keysBox"><div class="set"><span id="keysLbl">Piano keys, left to right</span><button type="button" class="ghost mini" id="keyreset">Reset</button></div>
    <div id="keymap"></div>
-   <p class="note">Click a lane's key, then press the key you want. Esc cancels. Each difficulty level keeps its own keys.</p>
+   <p class="note" id="keysNote">Click a lane's key, then press the key you want. Esc cancels. Each difficulty level keeps its own keys.</p></div>
    <p class="note">Best scores are kept separately for each speed and difficulty, so challenges stay fair.</p>
   </section>
   <section>
@@ -490,16 +491,19 @@ const ZMAX=7,TAP_MAX=12,SPD=[.45,.6,.75,.9,1.1];
 let LANES=+(store.get('pr-lanes')||4),SPEED=+(store.get('pr-speed')||2);
 if(!(LANES>=1&&LANES<=10))LANES=4;if(!(SPEED>=1&&SPEED<=5))SPEED=2;
 function defKeys(){return [...(LANES===4?'dfjk':'asdfghjkl;'.slice(Math.floor((10-LANES)/2),Math.floor((10-LANES)/2)+LANES))]}
-function keyset(){try{const k=JSON.parse(store.get('pr-keys-'+LANES)||'null');if(Array.isArray(k)&&k.length===LANES&&k.every(x=>typeof x==='string'))return k}catch(e){}return defKeys()}
+const CARKEYS=['arrowleft','arrowright','arrowup','arrowdown'],CARNAMES=['Left','Right','Forward','Back'];
+function keysKey(){return MODE==='race'?'pr-keys-race':'pr-keys-'+LANES}
+function keyset(){const want=MODE==='race'?4:LANES;try{const k=JSON.parse(store.get(keysKey())||'null');if(Array.isArray(k)&&k.length===want&&k.every(x=>typeof x==='string'))return k}catch(e){}return MODE==='race'?CARKEYS.slice():defKeys()}
 function keyName(k){return ({' ':'Space',arrowleft:'←',arrowright:'→',arrowup:'↑',arrowdown:'↓',enter:'Enter',shift:'Shift',control:'Ctrl',alt:'Alt',tab:'Tab',backspace:'Bksp'})[k]||(k.length===1?k.toUpperCase():k[0].toUpperCase()+k.slice(1))}
 let binding=-1;
-function renderKeys(){$('keymap').innerHTML=keyset().map((k,i)=>`<button type="button" class="kb${binding===i?' wait':''}" data-i="${i}" aria-label="Key for lane ${i+1}">${binding===i?'press…':esc(keyName(k))}</button>`).join('')}
+function renderKeys(){$('keymap').innerHTML=keyset().map((k,i)=>`<button type="button" class="kb${binding===i?' wait':''}" data-i="${i}" aria-label="${MODE==='race'?CARNAMES[i]+' key':'Key for lane '+(i+1)}">${binding===i?'press…':(MODE==='race'?'<small>'+CARNAMES[i]+'</small> ':'')+esc(keyName(k))}</button>`).join('');
+ const box=$('keysBox');if(box){box.hidden=MODE==='shoot';$('keysLbl').textContent=MODE==='race'?'Car keys':'Piano keys, left to right';$('keysNote').textContent=MODE==='race'?'Click a key, then press the key you want. Esc cancels. W A S D also work.':'Click a lane\'s key, then press the key you want. Esc cancels. Each difficulty level keeps its own keys.'}}
 $('keymap').addEventListener('click',e=>{const b=e.target.closest('.kb');if(!b||running)return;binding=+b.dataset.i;renderKeys();$('keymap').querySelector('.wait').focus()});
-$('keyreset').addEventListener('click',()=>{try{localStorage.removeItem('pr-keys-'+LANES)}catch(e){}binding=-1;applySettings()});
+$('keyreset').addEventListener('click',()=>{try{localStorage.removeItem(keysKey())}catch(e){}binding=-1;applySettings()});
 addEventListener('keydown',e=>{
  if(binding<0)return;e.preventDefault();e.stopImmediatePropagation();
  const k=e.key.toLowerCase();
- if(k!=='escape'){const ks=keyset(),j=ks.indexOf(k);if(j>=0)ks[j]=ks[binding];ks[binding]=k;store.set('pr-keys-'+LANES,JSON.stringify(ks))}
+ if(k!=='escape'){const ks=keyset(),j=ks.indexOf(k);if(j>=0)ks[j]=ks[binding];ks[binding]=k;store.set(keysKey(),JSON.stringify(ks))}
  binding=-1;applySettings();
 },true);
 let MODE=['piano','race','shoot'].includes(store.get('pr-mode'))?store.get('pr-mode'):'piano',L=4;
@@ -512,8 +516,8 @@ function applySettings(){
  const [lo,hi]=lanesRange(),want=+(store.get(laneKey())||(chat&&chat.people.length<3?2:4));LANES=Math.max(lo,Math.min(hi,want));
  $('lns').min=lo;$('lns').max=hi;$('lnsLo').textContent=lo;$('lnsHi').textContent=hi+(chat&&!chat.u.demo?chat.people.length>=3?' · group chat':' · two-person chat':'');
  $('spd').value=SPEED;$('lns').value=LANES;$('spdv').textContent=SPEED;$('lnsv').textContent=LANES;
- L=MODE==='race'?Math.max(3,LANES):LANES;
- renderKeys();$('keys').innerHTML=MODE==='piano'?'Tap or hold a lane, or use '+keyset().map(c=>'<kbd>'+esc(keyName(c))+'</kbd>').join(' ')+'. The longer the message, the longer you hold.':MODE==='race'?'Tap the left or right side to change lane, or use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.':'Drag or move the mouse to aim, or use <kbd>←</kbd> <kbd>→</kbd>. You fire on your own.';
+ L=MODE==='race'?LANES+1:LANES;
+ renderKeys();$('keys').innerHTML=MODE==='piano'?'Tap or hold a lane, or use '+keyset().map(c=>'<kbd>'+esc(keyName(c))+'</kbd>').join(' ')+'. The longer the message, the longer you hold.':MODE==='race'?'Tap left or right of the car to change lanes, above or below it to drive forward or back. Keys: '+keyset().map(c=>'<kbd>'+esc(keyName(c))+'</kbd>').join(' ')+' or W A S D.':'Drag or move the mouse to aim, or use <kbd>←</kbd> <kbd>→</kbd>. You fire on your own.';
  document.querySelectorAll('#modes button[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===MODE));
  if(chat){const b=store.get(bestKey());$('stats').lastElementChild.querySelector('b').textContent=b||0;$('oBest').textContent=b&&!running&&$('oScore').hidden?'Your best at these settings: '+b:$('oBest').textContent}
  draw();
@@ -545,12 +549,12 @@ function showIntro(){
  const b=chat&&store.get(bestKey());$('oBest').textContent=b?'Your best on this chat: '+b:'';
  $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];parts=[];crashed=0;draw();
 }
-let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
+let wave=null,lastGap=0,carRow=0,carPv=1,recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
  piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Letting go of a long one early costs its points. Stray taps or holding on too long break your streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
- race:[['Do','Switch lanes to dodge every message. Long ones block two lanes.'],['Score','Points for every message you dodge. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Hit one and the run is over.']],
+ race:[['Do','Every row of messages leaves one gap. Steer into it before they reach you. Difficulty is how many messages are in each row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
 let resultsT=0,bestCombo=0,lostT=0;
@@ -569,7 +573,11 @@ function gapAfter(t,extra){const nx=chat.msgs[idx+1]||chat.msgs[0],g=nx.gap;
 function scheduleAlt(m){// returns false when it had to wait (nextT moved), true when the message was placed
  const len=[...m.text].length;
  if(MODE==='race'){
-  const span=L>=3&&len>40?2:1;
+  if(!wave){let gap=Math.floor(Math.random()*L);wave={t:nextT,gap,lanes:[...Array(L).keys()].filter(l=>l!==gap).sort(()=>Math.random()-.5)}}
+  notes.push({m,lane:wave.lanes.pop(),span:1,t:wave.t,hold:0,state:0});
+  if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
+  return true;
+  const span=1;
   recent=recent.filter(r=>r.t>nextT-.6);
   const blocked=new Set();for(const r of recent)if(Math.abs(r.t-nextT)<.5)for(let i=0;i<r.span;i++)blocked.add(r.lane+i);
   const opts=[];for(let l=0;l<=L-span;l++){let ok=true;const b=new Set(blocked);for(let i=0;i<span;i++){if(laneFree[l+i]>nextT)ok=false;b.add(l+i)}if(ok&&b.size<=L-1)opts.push(l)}
@@ -702,8 +710,8 @@ function resume(){
 }
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
- applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];parts=[];crashed=0;car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
+ recent=[];wave=null;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
@@ -721,10 +729,10 @@ function step(ts){
  now=(ts-t0)/1000;schedule();
  if(eng&&now-engT>.25){engT=now;eng.set((.8+SPEED*.08)*(1+Math.min(.7,now*.008)))}
  if(MODE==='race'){
-  carX+=(car-carX)*Math.min(1,dt*16);
+  carX+=(car-carX)*Math.min(1,dt*16);carPv+=(carP()-carPv)*Math.min(1,dt*12);
   for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
-   if(p>.94&&p<1.03&&Math.abs(carX-c)<n.span/2+.22)return lose(n);
-   if(p>=1.03){n.state=2;n.keep=now;read++;bump(n.lane);award(mult(),n.lane+(n.span-1)/2,'',1)}}
+   if(p>carPv-.06&&p<carPv+.03&&Math.abs(carX-c)<n.span/2+.22)return lose(n);
+   if(p>=carPv+.03){n.state=2;n.keep=now;read++;bump(n.lane);award(mult()+carRow,n.lane+(n.span-1)/2,'',1)}}
   notes=notes.filter(n=>n.state<2&&pOf(n.t)<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
@@ -777,13 +785,15 @@ board.addEventListener('pointerdown',e=>{
  if(!running){if(!counting&&!paused)swipe={x:e.clientX,y:e.clientY};return}
  if(e.target.closest('#over'))return;e.preventDefault();
  const r=board.getBoundingClientRect();
- if(MODE==='race'){const cxp=laneX(carX,1);move(e.clientX-r.left<cxp?-1:1);return}
+ if(MODE==='race'){const c=carPos(geo()),dx=e.clientX-r.left-c.x,dy=e.clientY-r.top-c.y;if(Math.abs(dy)>Math.abs(dx)*1.2&&Math.abs(dy)>c.h*.6)drive(dy<0?1:-1);else move(dx<0?-1:1);return}
  if(MODE==='shoot'){px=aimAt(e.clientX-r.left);ptr.set(e.pointerId,-1);try{board.setPointerCapture(e.pointerId)}catch(_){}return}
  const l=laneAt(e.clientX-r.left);
  ptr.set(e.pointerId,l);try{board.setPointerCapture(e.pointerId)}catch(_){}press(l);
 });
 board.addEventListener('pointermove',e=>{if(running&&MODE==='shoot'&&(e.pointerType==='mouse'||ptr.has(e.pointerId))){const r=board.getBoundingClientRect();px=aimAt(e.clientX-r.left)}});
 board.addEventListener('pointerup',e=>{if(!swipe||running||counting)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)shiftMode(dx>0?1:-1)});
+function carP(){return 1-carRow*.045}
+function drive(d){const r=carRow;carRow=Math.max(0,Math.min(2,carRow+d));if(r!==carRow&&d>0&&eng)eng.rev()}
 function move(d){const c=car;car=Math.max(0,Math.min(L-1,car+d));if(c!==car&&eng)eng.rev()}
 function goMode(m){if(running||counting||paused||resultsT||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
  b.classList.remove('slide-l','slide-r');void b.offsetWidth;b.classList.add(d>0?'slide-r':'slide-l');
@@ -793,7 +803,8 @@ for(const ev of['pointerup','pointercancel','lostpointercapture'])board.addEvent
 board.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
- if(running&&MODE!=='piano'){const d=k==='arrowleft'||k==='a'?-1:k==='arrowright'||k==='d'?1:0;if(d){e.preventDefault();if(MODE==='race'){if(!e.repeat)move(d)}else pv=d*6}return}
+ if(running&&MODE==='race'){const ks=keyset();let a=ks.indexOf(k);if(a<0)a=['a','d','w','s'].indexOf(k);if(a>=0){e.preventDefault();if(!e.repeat){if(a<2)move(a?1:-1);else drive(a===2?1:-1)}}return}
+ if(running&&MODE!=='piano'){const d=k==='arrowleft'||k==='a'?-1:k==='arrowright'||k==='d'?1:0;if(d){e.preventDefault();pv=d*6}return}
  if(!running&&!counting&&document.activeElement===document.body&&(k==='['||k===']')){shiftMode(k===']'?1:-1);return}
  const i=keyset().indexOf(k);
  if(i>=0&&running){e.preventDefault();if(!e.repeat){kd.add(i);press(i)}}
@@ -832,8 +843,9 @@ function doodles(ink){
  bubble(14,16,38,22);dots(24,27);heart(120,30,9);star(78,70,10);note(150,92);smile(34,110,11);plane(92,140);bubble(126,150,34,18);star(10,166,6);heart(66,22,5);dots(140,60);
  return patCache[ink]=cx.createPattern(c,'repeat');
 }
+function carPos(g){const q=proj(running||lost?carPv:1),w=Math.min(g.lw*.55,64)*(.55+.45*q.s),h=w*1.5;return {x:laneX(running||lost?carX:(L-1)/2,q.s),y:q.y-h*.35,w,h}}
 function drawCar(g){// top-down racer, our own drawing
- const x=laneX(running||lost?carX:(L-1)/2,1),w=Math.min(g.lw*.55,64),h=w*1.5,y=g.hy-h*.35;
+ const {x,y,w,h}=carPos(g);
  cx.save();cx.translate(x,y);cx.rotate(running?(car-carX)*.25:0);
  cx.fillStyle='#0007';rr(-w/2+4,-h/2+8,w,h,w*.3);cx.fill();
  cx.fillStyle='#1c0b22';for(const [a,b] of [[-1,-.3],[1,-.3],[-1,.3],[1,.3]]){rr(a*w*.5-(a>0?0:w*.14),b*h-h*.11,w*.14,h*.22,3);cx.fill()}
@@ -953,7 +965,7 @@ function lose(n){
  running=false;cancelAnimationFrame(raf);lost=n;pv=0;held=Array(L).fill(null);ptr.clear();draw();
  engineStop();const ended=!n;
  if(ended){}
- else if(MODE==='race'){const g=geo(),w=Math.min(g.lw*.55,64);crashed=1;boomS(true);explodeAt(laneX(carX,1),g.hy-w*1.5*.35,Math.max(.7,w/50),true)}
+ else if(MODE==='race'){const g=geo(),w=Math.min(g.lw*.55,64);crashed=1;boomS(true);{const c=carPos(g);explodeAt(c.x,c.y,Math.max(.7,c.w/50),true)}}
  else if(MODE==='shoot'){boomS(false)}
  if(!ended){const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on')}
  if(!ended&&!RM.matches){board.classList.remove('hit');void board.offsetWidth;board.classList.add('hit')}
