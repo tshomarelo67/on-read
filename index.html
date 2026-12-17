@@ -634,7 +634,7 @@ function resume(){
  if(!paused||counting)return;audio();$('over').hidden=true;$('quit').hidden=true;
  countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step);engineStart()});
 }
-function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;notes=[];showIntro()}
+function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
  recent=[];parts=[];crashed=0;car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
@@ -877,33 +877,34 @@ function lose(n){
  $('pause').hidden=true;
  for(const x of notes)if(x.stopV){x.stopV();x.stopV=null}kd.clear();
  running=false;cancelAnimationFrame(raf);lost=n;pv=0;held=Array(L).fill(null);ptr.clear();draw();
- engineStop();
- if(MODE==='race'){const g=geo(),w=Math.min(g.lw*.55,64);crashed=1;boomS(true);explodeAt(laneX(carX,1),g.hy-w*1.5*.35,Math.max(.7,w/50),true)}
+ engineStop();const ended=!n;
+ if(ended){}
+ else if(MODE==='race'){const g=geo(),w=Math.min(g.lw*.55,64);crashed=1;boomS(true);explodeAt(laneX(carX,1),g.hy-w*1.5*.35,Math.max(.7,w/50),true)}
  else if(MODE==='shoot'){boomS(false)}
- const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');
- if(!RM.matches){board.classList.remove('hit');void board.offsetWidth;board.classList.add('hit')}
- if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}
+ if(!ended){const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on')}
+ if(!ended&&!RM.matches){board.classList.remove('hit');void board.offsetWidth;board.classList.add('hit')}
+ if(!ended&&navigator.vibrate)try{navigator.vibrate(120)}catch(e){}
  const survived=now;
  const prev=+(store.get(bestKey())||0),isBest=score>prev;
  if(isBest)store.set(bestKey(),score);
  $('stats').lastElementChild.querySelector('b').textContent=Math.max(prev,score);
  clearPending();resultsT=setTimeout(()=>{resultsT=0;
   showOver();$('how').hidden=true;
-  $('oTitle').textContent=MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:`You left ${n.m.who} on read`;
-  const snip=n.m.text.length>60?n.m.text.slice(0,57)+'…':n.m.text;
-  $('oSub').textContent=`“${snip}”`+(lap?` · ${lap} full lap${lap>1?'s':''} of the chat`:'');
+  $('oTitle').textContent=ended?({piano:'You muted the chat',race:'You pulled over',shoot:'You flew home'})[MODE]:MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:`You left ${n.m.who} on read`;
+  const snip=ended?'':n.m.text.length>60?n.m.text.slice(0,57)+'…':n.m.text;
+  $('oSub').textContent=(ended?'You ended the run. Score saved.':`“${snip}”`)+(lap?` · ${lap} full lap${lap>1?'s':''} of the chat`:'');
   const sc=$('oScore');sc.hidden=false;sc.classList.toggle('new',isBest&&prev>0);countUp(sc,score);
   $('res').hidden=false;$('res').innerHTML=`<div><b>${read}</b><span>${MODE==='race'?'dodged':MODE==='shoot'?'shot down':'read'}</span></div><div><b>${bestCombo}</b><span>best streak</span></div><div><b>${Math.floor(survived)}s</b><span>survived</span></div>`;
   const v=$('verdict');v.hidden=false;v.textContent=VERDICT.filter(x=>read>=x[0]).pop()[1];
   $('oBest').innerHTML=isBest?(prev?'<span class="badge">New best</span> Old best was '+prev:'<span class="badge">First score</span> on this chat at these settings'):'Your best: '+prev;
   const where=!chat.own?'the demo chat':chat.isGroup?'our group chat':'our chat';
   const link=ARTIFACT_URL.startsWith('http')?`${ARTIFACT_URL}#beat-${score}-s${SPEED}-l${LANES}${MODE==='piano'?'':'-'+MODE}`:'';
-  const what=MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:`${read} messages read before I left ${n.m.who} on read`;
+  const what=ended?`${read} messages ${MODE==='race'?'dodged':MODE==='shoot'?'blasted':'read'} without a single miss`:MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:`${read} messages read before I left ${n.m.who} on read`;
   const msg=`I scored ${score} in on-read ${MNAME[MODE]} on ${where} at speed ${SPEED}, difficulty ${LANES} (${what}). Think you can beat me?${link?' '+link:''}`;
   $('share').href='https://wa.me/?text='+encodeURIComponent(msg);$('share').hidden=false;
   $('copy').hidden=false;$('copy').dataset.msg=msg;$('copy').textContent='Copy';
   $('play').textContent='Play again';$('play').hidden=false;$('demo').hidden=true;$('pick').hidden=true;$('keys').hidden=true;$('play').focus();
- },RM.matches?300:800);
+ },ended?0:RM.matches?300:800);
 }
 function countUp(el,to){if(RM.matches||to<=0){el.textContent=to;return}const t0=performance.now(),d=Math.min(900,300+to*4),my=el.dataset.gen=(+el.dataset.gen||0)+1;
  const f=ts=>{if(+el.dataset.gen!==my)return;const k=Math.min(1,(ts-t0)/d);el.textContent=Math.round(to*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
