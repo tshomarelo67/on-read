@@ -486,7 +486,7 @@ function loadDemo(){if(LANES<=2)setChat({id:'demo-duo',msgs:parse(DEMO2),title:'
 $('demo').addEventListener('click',()=>{if(running||counting)return;freshRun();loadDemo();start()});
 
 // game: messages travel toward the player down 4 lanes in perspective
-const board=$('board'),cv=$('cv'),cx=cv.getContext('2d');
+const board=$('board'),cv=$('cv');let cx=cv.getContext('2d');
 const ZMAX=7,TAP_MAX=12,SPD=[.45,.6,.75,.9,1.1];
 let LANES=+(store.get('pr-lanes')||4),SPEED=+(store.get('pr-speed')||2);
 if(!(LANES>=1&&LANES<=10))LANES=4;if(!(SPEED>=1&&SPEED<=5))SPEED=2;
@@ -881,11 +881,8 @@ function doodles(ink){
 }
 function carPos(g){const q=proj(running||lost?carPv:1),w=Math.min(g.lw*.55,64)*(.55+.45*q.s),h=w*1.5;return {x:laneX(running||lost?carX:(L-1)/2,q.s),y:q.y-h*.35,w,h}}
 let carNf=0;
-function drawCar(g){// top-down track car with a big rear wing: our own drawing, no real brand
- const {x,y,w,h}=carPos(g),nl=carNf;
- cx.save();cx.translate(x,y);cx.rotate(running?(car-carX)*.25:0);
- // headlight beams on the road at night
- if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';for(const sx of [-1,1]){const bx=sx*w*.27,by=-h*.44,len=h*2.4,gb=cx.createLinearGradient(0,by,0,by-len);gb.addColorStop(0,`rgba(255,246,210,${.5*nl})`);gb.addColorStop(1,'rgba(255,246,210,0)');cx.fillStyle=gb;cx.beginPath();cx.moveTo(bx-w*.07,by);cx.lineTo(bx+w*.07,by);cx.lineTo(bx+sx*w*.35+w*.4,by-len);cx.lineTo(bx+sx*w*.35-w*.4,by-len);cx.fill()}cx.restore()}
+const carCv=document.createElement('canvas'),carCx=carCv.getContext('2d');
+function carBody(w,h,nl){
  cx.fillStyle='rgba(0,0,0,.45)';rr(-w*.5+4,-h*.5+8,w,h,w*.3);cx.fill();
  // tyres, wider at the back
  cx.fillStyle='#111';for(const [a,b,tw] of [[-1,-.3,.13],[1,-.3,.13],[-1,.27,.17],[1,.27,.17]]){rr(a>0?w*.5-tw*w:-w*.5,b*h-h*.11,w*tw,h*.22,3);cx.fill()}
@@ -917,6 +914,18 @@ function drawCar(g){// top-down track car with a big rear wing: our own drawing,
  // headlights: always-on running lights, full beam glow at night
  for(const sx of [-1,1]){cx.fillStyle=nl>.5?'#fffbe6':'#e9eef2';cx.beginPath();cx.ellipse(sx*w*.27,-h*.43,w*.075,h*.035,sx*.5,0,7);cx.fill();cx.fillStyle='#9ad7ff';cx.fillRect(sx*w*.27-w*.04,-h*.43,w*.08,1.2);
   if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';const hg=cx.createRadialGradient(sx*w*.27,-h*.44,0,sx*w*.27,-h*.44,w*.35);hg.addColorStop(0,`rgba(255,250,225,${.8*nl})`);hg.addColorStop(1,'rgba(255,250,225,0)');cx.fillStyle=hg;cx.beginPath();cx.arc(sx*w*.27,-h*.44,w*.35,0,7);cx.fill();cx.restore()}}
+}
+function drawCar(g){// track car seen from behind: drawn flat, then tapered so the back is wider than the nose
+ const {x,y,w,h}=carPos(g),nl=carNf,ang=running?(car-carX)*.25:0;
+ cx.save();cx.translate(x,y);cx.rotate(ang);
+ // headlight beams on the road at night
+ if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';for(const sx of [-1,1]){const bx=sx*w*.27,by=-h*.44,len=h*2.4,gb=cx.createLinearGradient(0,by,0,by-len);gb.addColorStop(0,`rgba(255,246,210,${.5*nl})`);gb.addColorStop(1,'rgba(255,246,210,0)');cx.fillStyle=gb;cx.beginPath();cx.moveTo(bx-w*.07,by);cx.lineTo(bx+w*.07,by);cx.lineTo(bx+sx*w*.35+w*.4,by-len);cx.lineTo(bx+sx*w*.35-w*.4,by-len);cx.fill()}cx.restore()}
+ cx.restore();
+ const OW=Math.ceil(w*1.8*dpr),OH=Math.ceil(h*1.75*dpr);if(carCv.width!==OW||carCv.height!==OH){carCv.width=OW;carCv.height=OH}
+ carCx.setTransform(1,0,0,1,0,0);carCx.clearRect(0,0,OW,OH);carCx.setTransform(dpr,0,0,dpr,OW/2,OH/2);
+ const main=cx;cx=carCx;try{carBody(w,h,nl)}finally{cx=main}
+ cx.save();cx.translate(x,y);cx.rotate(ang);cx.imageSmoothingEnabled=true;
+ const st=2;for(let sy=0;sy<OH;sy+=st){const ly=(sy-OH/2)/dpr,f=Math.max(.7,Math.min(1.18,.94+.26*(ly/h))),dw=OW/dpr*f;cx.drawImage(carCv,0,sy,OW,Math.min(st,OH-sy),-dw/2,ly,dw,st/dpr+.4)}
  cx.restore();
 }
 // ---- Dodge: a full highway with streetlights, through the four seasons (our own drawing) ----
