@@ -65,8 +65,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
 .kb{min-width:44px;min-height:44px;padding:6px 10px;border-radius:10px;background:#2e1640;color:#fbeef6;font-weight:800}
 .kb.wait{background:var(--sun);color:#1c0b22}
 button.mini{min-height:36px;padding:4px 14px;font-size:14px}
-#quip{margin:-4px 0 8px;color:#c9a9c9;font-size:16px;min-height:1.5em}
-#quip.in{animation:quip .35s ease-out}@keyframes quip{from{opacity:0;transform:translateY(4px)}}
+#quip{display:inline;margin-left:6px;color:#c9a9c9;font-size:15px;font-weight:400}
+#quip.in{animation:quip .35s ease-out}@keyframes quip{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){#quip.in{animation:none}}
 #err{color:#ff9d8a;font-size:14px;margin:8px 0 0}
 #count{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(96px,22vw,160px)/1 Rubik,sans-serif;color:var(--sun);text-shadow:0 8px 0 #0006;pointer-events:none}
@@ -170,8 +170,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
    <div id="me" hidden></div>
   </section>
   <section>
-   <h3>Game settings</h3>
-   <p id="quip" aria-live="polite"></p>
+   <h3>Game settings <span id="quip" aria-live="polite"></span></h3>
    <label class="set" for="spd"><span>Speed</span><b id="spdv">2</b></label>
    <input type="range" id="spd" min="1" max="5" step="1" value="2">
    <div class="ticks"><span>1 relaxed</span><span>5 frantic</span></div>
