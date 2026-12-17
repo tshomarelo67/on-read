@@ -481,7 +481,8 @@ $('file').addEventListener('change',async e=>{
   let u=uploads.find(x=>x.id===id);if(!u){u={id,msgs:c.msgs,...describe(c)};uploads.push(u)}first=first||u}
  freshRun();setChat(first);start();
 });
-$('demo').addEventListener('click',()=>{if(running||counting)return;freshRun();if(LANES<=2){setChat({id:'demo-duo',msgs:parse(DEMO2),title:'Demo chat: Lerato & Thabo',tag:'demo',group:false,demo:true,me:'Thabo'})}else{setChat({id:'demo-group',msgs:parse(DEMO),title:'Demo group chat',tag:'demo',group:true,demo:true})}start()});
+function loadDemo(){if(LANES<=2)setChat({id:'demo-duo',msgs:parse(DEMO2),title:'Demo chat: Lerato & Thabo',tag:'demo',group:false,demo:true,me:'Thabo'});else setChat({id:'demo-group',msgs:parse(DEMO),title:'Demo group chat',tag:'demo',group:true,demo:true})}
+$('demo').addEventListener('click',()=>{if(running||counting)return;freshRun();loadDemo();start()});
 
 // game: messages travel toward the player down 4 lanes in perspective
 const board=$('board'),cv=$('cv'),cx=cv.getContext('2d');
@@ -505,11 +506,11 @@ let MODE=['piano','race','shoot'].includes(store.get('pr-mode'))?store.get('pr-m
 const MODES=['shoot','piano','race'],MNAME={piano:'Piano',race:'Dodge',shoot:'Blast'};
 function sf(){return SPD[SPEED-1]}
 function bestKey(){return chat.key+(MODE==='piano'?'':'-'+MODE)+'-s'+SPEED+'-l'+LANES}
-function laneKey(){return 'pr-lanes'+(!chat?'':chat.people.length>=3?'-group':'-duo')}
-function lanesRange(){return !chat?[1,10]:chat.people.length>=3?[3,10]:[1,2]}
+function laneKey(){return 'pr-lanes'+(!chat||chat.u.demo?'':chat.people.length>=3?'-group':'-duo')}
+function lanesRange(){return !chat||chat.u.demo?[1,10]:chat.people.length>=3?[3,10]:[1,2]}
 function applySettings(){
  const [lo,hi]=lanesRange(),want=+(store.get(laneKey())||(chat&&chat.people.length<3?2:4));LANES=Math.max(lo,Math.min(hi,want));
- $('lns').min=lo;$('lns').max=hi;$('lnsLo').textContent=lo;$('lnsHi').textContent=hi+(chat?chat.people.length>=3?' · group chat':' · two-person chat':'');
+ $('lns').min=lo;$('lns').max=hi;$('lnsLo').textContent=lo;$('lnsHi').textContent=hi+(chat&&!chat.u.demo?chat.people.length>=3?' · group chat':' · two-person chat':'');
  $('spd').value=SPEED;$('lns').value=LANES;$('spdv').textContent=SPEED;$('lnsv').textContent=LANES;
  L=MODE==='race'?Math.max(3,LANES):LANES;
  renderKeys();$('keys').innerHTML=MODE==='piano'?'Tap or hold a lane, or use '+keyset().map(c=>'<kbd>'+esc(keyName(c))+'</kbd>').join(' ')+'. The longer the message, the longer you hold.':MODE==='race'?'Tap the left or right side to change lane, or use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.':'Drag or move the mouse to aim, or use <kbd>←</kbd> <kbd>→</kbd>. You fire on your own.';
@@ -518,7 +519,8 @@ function applySettings(){
  draw();
 }
 for(const [id,set] of [['spd',v=>{SPEED=v;store.set('pr-speed',v)}],['lns',v=>{LANES=v;store.set(laneKey(),v)}]])
- $(id).addEventListener('input',e=>{if(running){applySettings();return}binding=-1;set(+e.target.value);applySettings()});
+ $(id).addEventListener('input',e=>{if(running){applySettings();return}binding=-1;set(+e.target.value);
+  if(id==='lns'&&chat&&chat.u.demo&&!counting&&!paused&&(LANES<=2)!==(chat.people.length<3))loadDemo();applySettings()});
 let running=false,notes=[],fx=[],score=0,combo=0,read=0,idx=0,lap=0,t0=0,now=0,raf=0,nextT=0,laneFree=[],held=[],W=0,H=0,dpr=1,lost=null;
 function mult(){return Math.min(5,1+Math.floor(combo/8))}
 let shown=0;function hud(){const sc=$('score');if(score!==shown){sc.textContent=score;if(score>shown)pop(sc,1.18);shown=score}const m=$('mult'),lost=performance.now()<lostT;m.classList.toggle('lost',lost);m.textContent=lost?'streak lost':mult()>1?'x'+mult()+' streak':''}
@@ -593,7 +595,8 @@ function schedule(){
   const opts=free.length?free:[laneFree.indexOf(Math.min(...laneFree))];
   const duo=L===2&&chat.people.length===2&&chat.me;
   const lane=duo?(m.who===chat.me?1:0):opts[Math.floor(Math.random()*opts.length)];
-  const t=Math.max(nextT,laneFree[lane]+.08);
+  let t=Math.max(nextT,laneFree[lane]+.08);
+  for(let k=0;k<20;k++){const c=notes.filter(n=>n.state<2&&t>n.t-.15&&t<n.t+n.hold+.15);if(c.length<2)break;t=Math.min(...c.map(n=>n.t+n.hold+.15))+.01}
   notes.push({m,lane,t,hold,state:0});laneFree[lane]=t+hold+.12;
   const nx=chat.msgs[idx]||chat.msgs[0],g=nx.gap;
   const speedUp=Math.max(.45,1-now*.006*sf()-lap*.1)/sf()*(4/Math.max(4,L))**.3;
