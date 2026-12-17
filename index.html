@@ -582,28 +582,29 @@ function showOver(){const o=$('over');o.hidden=false;o.classList.remove('in');vo
 function bump(lane){combo++;if(combo>bestCombo)bestCombo=combo;if(combo%8===0&&combo<=32){fx.push({lane,start:now,end:now+.9,label:'x'+mult()+' streak!',big:1,noRing:1});pop($('mult'),1.35)}}
 function breakStreak(){if(combo>=8){lostT=performance.now()+900;setTimeout(hud,950)}combo=0}
 function pop(el,k){if(RM.matches||!el.animate)return;el.animate([{transform:'scale('+k+')'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'})}
+function rs(){if(MODE!=='race')return 1;const a0=1.15*(2.3-chat.intensity*.35)/sf();return Math.max(.5,Math.min(1,approach()/a0))}
 function gapAfter(t,extra){const nx=chat.msgs[idx+1]||chat.msgs[0],g=nx.gap;
  const speedUp=Math.max(.45,1-now*.006*sf()-lap*.1)/sf()*(4/Math.max(4,L))**.3;
- const base=g<=15?.22:g<=60?.38:g<=300?.6:.85;return t+base*speedUp*(1-chat.intensity*.35)*extra}
+ const base=g<=15?.22:g<=60?.38:g<=300?.6:.85;return t+base*speedUp*(1-chat.intensity*.35)*extra*rs()}
 function scheduleAlt(m){// returns false when it had to wait (nextT moved), true when the message was placed
  const len=[...m.text].length;
  if(MODE==='race'){
   if(!wave){// lanes still taken by long containers stay blocked; while any are on the road, the lane the car escaped into stays open
-   const ids=[...Array(L).keys()],busy=new Set(ids.filter(l=>laneFree[l]>nextT)),clear=ids.every(l=>laneFree[l]<=nextT-.35);
-   const reach=(x,g)=>{for(let m=Math.min(x,g)+1;m<Math.max(x,g);m++)if(laneFree[m]>nextT-.6)return false;return true};
+   const k=rs(),ids=[...Array(L).keys()],busy=new Set(ids.filter(l=>laneFree[l]>nextT)),clear=ids.every(l=>laneFree[l]<=nextT-.35*k);
+   const reach=(x,g)=>{for(let m=Math.min(x,g)+1;m<Math.max(x,g);m++)if(laneFree[m]>nextT-.6*k)return false;return true};
    const X=car,due=L>1&&nextT-carSince>=stayMax()-.6,nb=[X-1,X+1].filter(l=>l>=0&&l<L);
    if(due){// time to shut the lane the car has been sitting in: block it, with a neighbour lane that has been clear long enough to move into
-    const tg=nb.filter(l=>laneFree[l]<=nextT-.9);
+    const tg=nb.filter(l=>laneFree[l]<=nextT-.9*k);
     if(tg.length&&!busy.has(X)){const target=tg[Math.floor(Math.random()*tg.length)],rest=ids.filter(l=>!busy.has(l)&&l!==X&&l!==target&&reach(l,target)).sort(()=>Math.random()-.5);
      const extra=Math.floor(Math.random()*(Math.max(0,L-busy.size-2)+1));wave={t:nextT,gap:target,lanes:[X,...rest.slice(0,extra)]}}}
    if(!wave){const cand=ids.filter(l=>!busy.has(l)&&!(due&&nb.includes(l)));
    const gap=clear?cand[Math.floor(Math.random()*cand.length)]:(!busy.has(lastGap)?lastGap:cand.reduce((g,l)=>Math.abs(l-lastGap)<Math.abs(g-lastGap)?l:g,cand[0]));
-   if(gap===undefined){nextT+=.15;return false}
+   if(gap===undefined){nextT+=.15*k;return false}
    const open=cand.filter(l=>l!==gap&&(clear||l!==lastGap)&&reach(l,gap)).sort(()=>Math.random()-.5),maxK=Math.min(open.length,L-busy.size-1);
-   if(maxK<1){nextT+=.15;return false}
+   if(maxK<1){nextT+=.15*k;return false}
    wave={t:nextT,gap,lanes:open.slice(0,1+Math.floor(Math.random()*maxK))}}}
   const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(19,words-1)*CAR_LEN*approach():0,ln=wave.lanes.pop();
-  notes.push({m,lane:ln,span:1,t:wave.t,dur,hold:0,state:0});laneFree[ln]=wave.t+dur+.25;
+  notes.push({m,lane:ln,span:1,t:wave.t,dur,hold:0,state:0});laneFree[ln]=wave.t+dur+.25*rs();
   if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);if(wave.gap!==lastGap)forceAt=wave.t+stayGap();lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
   return true;
   const span=1;
