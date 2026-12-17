@@ -880,16 +880,43 @@ function doodles(ink){
  return patCache[ink]=cx.createPattern(c,'repeat');
 }
 function carPos(g){const q=proj(running||lost?carPv:1),w=Math.min(g.lw*.55,64)*(.55+.45*q.s),h=w*1.5;return {x:laneX(running||lost?carX:(L-1)/2,q.s),y:q.y-h*.35,w,h}}
-function drawCar(g){// top-down racer, our own drawing
- const {x,y,w,h}=carPos(g);
+let carNf=0;
+function drawCar(g){// top-down track car with a big rear wing: our own drawing, no real brand
+ const {x,y,w,h}=carPos(g),nl=carNf;
  cx.save();cx.translate(x,y);cx.rotate(running?(car-carX)*.25:0);
- cx.fillStyle='#0007';rr(-w/2+4,-h/2+8,w,h,w*.3);cx.fill();
- cx.fillStyle='#1c0b22';for(const [a,b] of [[-1,-.3],[1,-.3],[-1,.3],[1,.3]]){rr(a*w*.5-(a>0?0:w*.14),b*h-h*.11,w*.14,h*.22,3);cx.fill()}
- const gr=cx.createLinearGradient(-w/2,0,w/2,0);gr.addColorStop(0,'#ff6b4a');gr.addColorStop(.5,'#ff9478');gr.addColorStop(1,'#e2502f');
- cx.fillStyle=gr;rr(-w*.42,-h/2,w*.84,h,[w*.4,w*.4,w*.22,w*.22]);cx.fill();
- cx.fillStyle='#2b1436';rr(-w*.3,-h*.22,w*.6,h*.22,w*.12);cx.fill();rr(-w*.28,h*.16,w*.56,h*.14,w*.1);cx.fill();
- cx.fillStyle='#ffd23f';rr(-w*.06,-h*.46,w*.12,h*.3,w*.05);cx.fill();
- cx.fillStyle='#fff6c2';cx.beginPath();cx.arc(-w*.26,-h*.44,w*.07,0,7);cx.arc(w*.26,-h*.44,w*.07,0,7);cx.fill();
+ // headlight beams on the road at night
+ if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';for(const sx of [-1,1]){const bx=sx*w*.27,by=-h*.44,len=h*2.4,gb=cx.createLinearGradient(0,by,0,by-len);gb.addColorStop(0,`rgba(255,246,210,${.5*nl})`);gb.addColorStop(1,'rgba(255,246,210,0)');cx.fillStyle=gb;cx.beginPath();cx.moveTo(bx-w*.07,by);cx.lineTo(bx+w*.07,by);cx.lineTo(bx+sx*w*.35+w*.4,by-len);cx.lineTo(bx+sx*w*.35-w*.4,by-len);cx.fill()}cx.restore()}
+ cx.fillStyle='rgba(0,0,0,.45)';rr(-w*.5+4,-h*.5+8,w,h,w*.3);cx.fill();
+ // tyres, wider at the back
+ cx.fillStyle='#111';for(const [a,b,tw] of [[-1,-.3,.13],[1,-.3,.13],[-1,.27,.17],[1,.27,.17]]){rr(a>0?w*.5-tw*w:-w*.5,b*h-h*.11,w*tw,h*.22,3);cx.fill()}
+ // body: narrow nose, wide rear haunches
+ const B=new Path2D();B.moveTo(0,-h*.5);
+ B.bezierCurveTo(w*.3,-h*.5,w*.38,-h*.43,w*.4,-h*.3);B.bezierCurveTo(w*.42,-h*.18,w*.35,-h*.06,w*.37,h*.04);B.bezierCurveTo(w*.48,h*.14,w*.48,h*.38,w*.44,h*.47);
+ B.lineTo(-w*.44,h*.47);B.bezierCurveTo(-w*.48,h*.38,-w*.48,h*.14,-w*.37,h*.04);B.bezierCurveTo(-w*.35,-h*.06,-w*.42,-h*.18,-w*.4,-h*.3);B.bezierCurveTo(-w*.38,-h*.43,-w*.3,-h*.5,0,-h*.5);
+ const gr=cx.createLinearGradient(-w/2,0,w/2,0);gr.addColorStop(0,'#c23a1f');gr.addColorStop(.3,'#ff7a57');gr.addColorStop(.5,'#ffa88f');gr.addColorStop(.7,'#ff7a57');gr.addColorStop(1,'#b8351b');
+ cx.fillStyle=gr;cx.fill(B);cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1;cx.stroke(B);
+ // twin stripes over the car
+ cx.save();cx.clip(B);cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(-w*.09,-h*.5,w*.06,h);cx.fillRect(w*.03,-h*.5,w*.06,h);cx.restore();
+ // front lid vents
+ cx.fillStyle='#1b1b22';rr(-w*.2,-h*.36,w*.12,h*.05,2);cx.fill();rr(w*.08,-h*.36,w*.12,h*.05,2);cx.fill();
+ // cabin: windscreen, roof, small rear window
+ cx.fillStyle='#16202c';cx.beginPath();cx.moveTo(-w*.3,-h*.16);cx.lineTo(w*.3,-h*.16);cx.lineTo(w*.25,-h*.04);cx.lineTo(-w*.25,-h*.04);cx.fill();
+ const rf=cx.createLinearGradient(0,-h*.04,0,h*.14);rf.addColorStop(0,'#ff8e6e');rf.addColorStop(1,'#e2502f');cx.fillStyle=rf;rr(-w*.25,-h*.04,w*.5,h*.18,w*.06);cx.fill();
+ cx.fillStyle='rgba(255,255,255,.85)';cx.fillRect(-w*.09,-h*.04,w*.06,h*.18);cx.fillRect(w*.03,-h*.04,w*.06,h*.18);
+ cx.fillStyle='#16202c';rr(-w*.2,h*.14,w*.4,h*.05,2);cx.fill();
+ cx.fillStyle='#1b1b22';rr(-w*.46,-h*.12,w*.08,h*.04,2);cx.fill();rr(w*.38,-h*.12,w*.08,h*.04,2);cx.fill();
+ // louvres on the engine cover
+ cx.strokeStyle='rgba(20,20,28,.7)';cx.lineWidth=Math.max(1,w*.02);cx.beginPath();for(let i=0;i<4;i++){const yy=h*(.23+i*.045);cx.moveTo(-w*.22,yy);cx.lineTo(w*.22,yy)}cx.stroke();
+ // big rear wing on two swan-neck stands
+ cx.fillStyle='#15151b';cx.fillRect(-w*.2,h*.33,w*.05,h*.1);cx.fillRect(w*.15,h*.33,w*.05,h*.1);
+ const wg=cx.createLinearGradient(0,h*.32,0,h*.4);wg.addColorStop(0,'#3a3a44');wg.addColorStop(1,'#0f0f14');cx.fillStyle=wg;rr(-w*.52,h*.31,w*1.04,h*.08,2);cx.fill();
+ cx.fillStyle='#ff6b4a';cx.fillRect(-w*.54,h*.29,w*.05,h*.12);cx.fillRect(w*.49,h*.29,w*.05,h*.12);
+ // light bar across the tail, brighter at night
+ cx.fillStyle='#b3121c';cx.fillRect(-w*.42,h*.455,w*.84,Math.max(2,h*.02));
+ if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';const tg=cx.createRadialGradient(0,h*.47,0,0,h*.47,w*.7);tg.addColorStop(0,`rgba(255,40,40,${.55*nl})`);tg.addColorStop(1,'rgba(255,40,40,0)');cx.fillStyle=tg;cx.fillRect(-w*.8,h*.2,w*1.6,h*.6);cx.restore()}
+ // headlights: always-on running lights, full beam glow at night
+ for(const sx of [-1,1]){cx.fillStyle=nl>.5?'#fffbe6':'#e9eef2';cx.beginPath();cx.ellipse(sx*w*.27,-h*.43,w*.075,h*.035,sx*.5,0,7);cx.fill();cx.fillStyle='#9ad7ff';cx.fillRect(sx*w*.27-w*.04,-h*.43,w*.08,1.2);
+  if(nl>.02){cx.save();cx.globalCompositeOperation='lighter';const hg=cx.createRadialGradient(sx*w*.27,-h*.44,0,sx*w*.27,-h*.44,w*.35);hg.addColorStop(0,`rgba(255,250,225,${.8*nl})`);hg.addColorStop(1,'rgba(255,250,225,0)');cx.fillStyle=hg;cx.beginPath();cx.arc(sx*w*.27,-h*.44,w*.35,0,7);cx.fill();cx.restore()}}
  cx.restore();
 }
 // ---- Dodge: a full highway with streetlights, through the four seasons (our own drawing) ----
@@ -1044,7 +1071,7 @@ function drawProps(spec,pb,ed,flow,nf,si){const step=.11,list=[];
  for(const [p0,kind,side,o,id] of list){const q=proj(p0);drawProp(kind,laneX(side<0?-.5-ed-o:L-.5+ed+o,q.s),q.y,q.s,si,nf,id)}}
 function landLayer(spec,a,fn){if(a<=0)return;if(a>=1){fn(spec);return}cx.save();cx.globalAlpha=a;fn(spec);cx.restore()}
 function drawHighway(g){
- const t=running||lost?now:0,S=look(phase),P=look(prevPhase),k=Math.max(0,Math.min(1,(t-phaseAt)/2.5)),blend=(a,b)=>mix(a,b,k),nf=P.night+(S.night-P.night)*k;
+ const t=running||lost?now:0,S=look(phase),P=look(prevPhase),k=Math.max(0,Math.min(1,(t-phaseAt)/2.5)),blend=(a,b)=>mix(a,b,k),nf=P.night+(S.night-P.night)*k;carNf=nf;
  const far=proj(0);
  // sky, with stars and a moon at night
  const sk=cx.createLinearGradient(0,0,0,far.y);S.sky.forEach((c,i)=>sk.addColorStop(i/(S.sky.length-1),blend(P.sky[i],c)));cx.fillStyle=sk;cx.fillRect(0,0,W,far.y+1);
