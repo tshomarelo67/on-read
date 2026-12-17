@@ -492,7 +492,7 @@ let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
- piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Stray taps break the streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
+ piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Stray taps break the streak.'],['Lose','Miss one, or let go of a long one before it’s fully read, and you’ve left them on read. Run over.']],
  race:[['Do','Switch lanes to dodge every message. Long ones block two lanes.'],['Score','Points for every message you dodge. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Hit one and the run is over.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
@@ -700,7 +700,7 @@ function press(lane){
 function release(lane){
  const n=held[lane];if(!running||!n)return;held[lane]=null;
  const end=n.t+n.hold;
- if(now>=end-.15)finish(n,1);else finish(n,Math.max(0,(now-n.t)/n.hold));
+ if(now>=end-.15)finish(n,1);else{n.state=2;if(n.stopV){n.stopV();n.stopV=null}n.skim=1;lose(n)}
 }
 // pointer + keys
 const ptr=new Map();
@@ -898,7 +898,7 @@ function lose(n){
  $('stats').lastElementChild.querySelector('b').textContent=Math.max(prev,score);
  clearPending();resultsT=setTimeout(()=>{resultsT=0;
   showOver();$('how').hidden=true;
-  $('oTitle').textContent=ended?({piano:'You muted the chat',race:'You pulled over',shoot:'You flew home'})[MODE]:MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:`You left ${n.m.who} on read`;
+  $('oTitle').textContent=ended?({piano:'You muted the chat',race:'You pulled over',shoot:'You flew home'})[MODE]:MODE==='race'?`You crashed into ${n.m.who}'s message`:MODE==='shoot'?`${n.m.who}'s message got through`:n.skim?`You only skimmed ${n.m.who}'s message`:`You left ${n.m.who} on read`;
   const snip=ended?'':n.m.text.length>60?n.m.text.slice(0,57)+'…':n.m.text;
   $('oSub').textContent=(ended?'You ended the run. Score saved.':`“${snip}”`)+(lap?` · ${lap} full lap${lap>1?'s':''} of the chat`:'');
   const sc=$('oScore');sc.hidden=false;sc.classList.toggle('new',isBest&&prev>0);countUp(sc,score);
@@ -907,7 +907,7 @@ function lose(n){
   $('oBest').innerHTML=isBest?(prev?'<span class="badge">New best</span> Old best was '+prev:'<span class="badge">First score</span> on this chat at these settings'):'Your best: '+prev;
   const where=!chat.own?'the demo chat':chat.isGroup?'our group chat':'our chat';
   const link=ARTIFACT_URL.startsWith('http')?`${ARTIFACT_URL}#beat-${score}-s${SPEED}-l${LANES}${MODE==='piano'?'':'-'+MODE}`:'';
-  const what=ended?`${read} messages ${MODE==='race'?'dodged':MODE==='shoot'?'blasted':'read'} without a single miss`:MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:`${read} messages read before I left ${n.m.who} on read`;
+  const what=ended?`${read} messages ${MODE==='race'?'dodged':MODE==='shoot'?'blasted':'read'} without a single miss`:MODE==='race'?`dodged ${read} messages before crashing into ${n.m.who}'s`:MODE==='shoot'?`blasted ${read} messages before ${n.m.who}'s got through`:n.skim?`${read} messages read before I skimmed ${n.m.who}'s`:`${read} messages read before I left ${n.m.who} on read`;
   const msg=`I scored ${score} in on-read ${MNAME[MODE]} on ${where} at speed ${SPEED}, difficulty ${LANES} (${what}). Think you can beat me?${link?' '+link:''}`;
   $('share').href='https://wa.me/?text='+encodeURIComponent(msg);$('share').hidden=false;
   $('copy').hidden=false;$('copy').dataset.msg=msg;$('copy').textContent='Copy';
