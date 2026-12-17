@@ -554,7 +554,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
  piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Letting go of a long one early costs its points. Stray taps or holding on too long break your streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
- race:[['Do','Every row of messages leaves one gap. Steer into it before they reach you. Difficulty is how many messages are in each row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over.']],
+ race:[['Do','Messages come down the road in rows. Steer into a free lane before they reach you. Higher difficulty means more lanes and more messages per row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
 let resultsT=0,bestCombo=0,lostT=0;
@@ -573,7 +573,8 @@ function gapAfter(t,extra){const nx=chat.msgs[idx+1]||chat.msgs[0],g=nx.gap;
 function scheduleAlt(m){// returns false when it had to wait (nextT moved), true when the message was placed
  const len=[...m.text].length;
  if(MODE==='race'){
-  if(!wave){let gap=Math.floor(Math.random()*L);wave={t:nextT,gap,lanes:[...Array(L).keys()].filter(l=>l!==gap).sort(()=>Math.random()-.5)}}
+  if(!wave){const all=[...Array(L).keys()].sort(()=>Math.random()-.5),k=1+Math.floor(Math.random()*(L-1)),lanes=all.slice(0,k),free=all.slice(k);
+   const gap=free.reduce((g,l)=>Math.abs(l-lastGap)<Math.abs(g-lastGap)?l:g,free[0]);wave={t:nextT,gap,lanes}}
   notes.push({m,lane:wave.lanes.pop(),span:1,t:wave.t,hold:0,state:0});
   if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
   return true;
