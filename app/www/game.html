@@ -560,6 +560,7 @@ function noCamping(){// sat in one lane too long: drop a message into it far eno
   const ok=[car-1,car+1].filter(l=>l>=0&&l<L&&!live.some(n=>n.lane===l&&n.t<t+.4&&n.t+(n.dur||0)>t-.8));
   if(!ok.length)continue;
   const m=chat.msgs[idx%chat.msgs.length];idx++;notes.push({m,lane:car,span:1,t,dur:0,hold:0,state:0,forced:1});laneFree[car]=Math.max(laneFree[car],t+.25);return}}
+const CAR_LEN=.028;// one car length, as a share of the visible road
 function stayMax(){return LANES<=2?3:LANES<=6?4:5}
 function stayGap(){return 9}
 let carSince=0;
@@ -601,7 +602,7 @@ function scheduleAlt(m){// returns false when it had to wait (nextT moved), true
    const open=cand.filter(l=>l!==gap&&(clear||l!==lastGap)&&reach(l,gap)).sort(()=>Math.random()-.5),maxK=Math.min(open.length,L-busy.size-1);
    if(maxK<1){nextT+=.15;return false}
    wave={t:nextT,gap,lanes:open.slice(0,1+Math.floor(Math.random()*maxK))}}}
-  const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(2.7,(words-1)*.147):0,ln=wave.lanes.pop();
+  const words=m.text.trim().split(/\s+/).length,dur=words>1?Math.min(19,words-1)*CAR_LEN*approach():0,ln=wave.lanes.pop();
   notes.push({m,lane:ln,span:1,t:wave.t,dur,hold:0,state:0});laneFree[ln]=wave.t+dur+.25;
   if(!wave.lanes.length){const move=Math.abs(wave.gap-lastGap);if(wave.gap!==lastGap)forceAt=wave.t+stayGap();lastGap=wave.gap;nextT=gapAfter(wave.t,1.5+.12*move+.1*L);wave=null}
   return true;
