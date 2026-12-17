@@ -174,7 +174,7 @@ body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bot
    <label class="set" for="lns"><span>Difficulty</span><b id="lnsv">4</b></label>
    <input type="range" id="lns" min="1" max="10" step="1" value="4">
    <div class="ticks"><span>1</span><span>10</span></div>
-   <label class="set" for="snd"><span>Piano sound</span><input type="checkbox" id="snd" checked></label>
+   <label class="set" for="snd"><span>Sound</span><input type="checkbox" id="snd" checked></label>
    <div class="set"><span>Piano keys, left to right</span><button type="button" class="ghost mini" id="keyreset">Reset</button></div>
    <div id="keymap"></div>
    <p class="note">Click a lane's key, then press the key you want. Esc cancels. Each difficulty level keeps its own keys.</p>
@@ -482,7 +482,7 @@ function showIntro(){
  clearPending();showOver();
  $('play').hidden=!chat;$('demo').hidden=!!chat;$('pick').hidden=!!chat;
  const b=chat&&store.get(bestKey());$('oBest').textContent=b?'Your best on this chat: '+b:'';
- $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];draw();
+ $('play').textContent='Start';$('keys').hidden=false;notes=[];fx=[];parts=[];crashed=0;draw();
 }
 let recent=[],car=0,carX=0,px=0,pv=0,bullets=[],fireT=0;
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
@@ -553,6 +553,59 @@ function voice(l,sustain){
  if(!sustain){o1.stop(t+.75);o2.stop(t+.75)}
  return stop;
 }
+// ---- game sounds, synthesised with Web Audio ----
+let noiseBuf=null,eng=null,engT=0;
+function noise(){if(!noiseBuf){const n=ac.sampleRate*1.5|0;noiseBuf=ac.createBuffer(1,n,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}return noiseBuf}
+function engineStart(){engineStop();if(!SOUND||!ac||MODE==='piano')return;
+ try{const t=ac.currentTime,out=ac.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(MODE==='race'?.2:.1,t+.5);out.connect(ac.destination);
+ if(MODE==='race'){// V8: two detuned saws, a lowpass, and an uneven firing pulse for the burble
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=400;lp.Q.value=4;
+  const am=ac.createGain();am.gain.value=.55;
+  const o1=ac.createOscillator(),o2=ac.createOscillator(),o3=ac.createOscillator();o1.type=o2.type='sawtooth';o3.type='square';
+  o1.frequency.value=48;o2.frequency.value=72;o2.detune.value=9;o3.frequency.value=24;
+  const lfo=ac.createOscillator(),lg=ac.createGain();lfo.type='square';lfo.frequency.value=24;lg.gain.value=.45;lfo.connect(lg);lg.connect(am.gain);
+  const g2=ac.createGain(),g3=ac.createGain();g2.gain.value=.55;g3.gain.value=.35;
+  o1.connect(lp);o2.connect(g2);g2.connect(lp);o3.connect(g3);g3.connect(lp);lp.connect(am);am.connect(out);
+  const all=[o1,o2,o3,lfo];all.forEach(o=>o.start(t));let base=1;
+  const to=(r,u,k)=>{o1.frequency.setTargetAtTime(48*r,u,k);o2.frequency.setTargetAtTime(72*r,u,k);o3.frequency.setTargetAtTime(24*r,u,k);lfo.frequency.setTargetAtTime(24*r,u,k);lp.frequency.setTargetAtTime(320+300*r,u,k)};
+  eng={out,all,set(r){base=r;to(r,ac.currentTime,.3)},rev(){const u=ac.currentTime;to(base*1.45,u,.025);to(base,u+.14,.18)}};
+ }else{// spaceship idle: low hum, a soft overtone and airy noise, slowly wobbling
+  const o=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain();o.type='triangle';o.frequency.value=62;o2.type='sine';o2.frequency.value=124.6;g2.gain.value=.35;
+  const n=ac.createBufferSource();n.buffer=noise();n.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=700;bp.Q.value=.8;const ng=ac.createGain();ng.gain.value=.35;
+  const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.5;lg.gain.value=5;lfo.connect(lg);lg.connect(o.frequency);
+  o.connect(out);o2.connect(g2);g2.connect(out);n.connect(bp);bp.connect(ng);ng.connect(out);
+  const all=[o,o2,n,lfo];all.forEach(x=>x.start(t));
+  eng={out,all,set(r){bp.frequency.setTargetAtTime(600+250*r,ac.currentTime,.4)},rev(){}};
+ }}catch(e){eng=null}
+}
+function engineStop(){if(!eng)return;const e=eng;eng=null;try{const u=ac.currentTime;e.out.gain.cancelScheduledValues(u);e.out.gain.setValueAtTime(e.out.gain.value,u);e.out.gain.linearRampToValueAtTime(0,u+.2);e.all.forEach(o=>o.stop(u+.25))}catch(_){}}
+function laser(){if(!SOUND||!ac)return;try{const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.setValueAtTime(1500,t);o.frequency.exponentialRampToValueAtTime(240,t+.08);
+ g.gain.setValueAtTime(.03,t);g.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.1)}catch(e){}}
+function boomS(big){if(!SOUND||!ac)return;try{const t=ac.currentTime,d=big?1.6:.5;
+ const n=ac.createBufferSource();n.buffer=noise();const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(big?2600:3200,t);lp.frequency.exponentialRampToValueAtTime(big?90:280,t+d);
+ const g=ac.createGain();g.gain.setValueAtTime(big?.8:.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(lp);lp.connect(g);g.connect(ac.destination);n.start(t);n.stop(t+d);
+ const o=ac.createOscillator(),og=ac.createGain();o.type='sine';o.frequency.setValueAtTime(big?120:170,t);o.frequency.exponentialRampToValueAtTime(32,t+d*.6);og.gain.setValueAtTime(big?.7:.25,t);og.gain.exponentialRampToValueAtTime(.001,t+d*.6);o.connect(og);og.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+// ---- explosion particles (real-time clock, so they keep playing after a run ends) ----
+let parts=[],fxRaf=0,crashed=0;
+const FIRE=['#fff6c2','#ffd23f','#ff9f43','#ff6b4a','#ff3b3b'];
+function explodeAt(x,y,k,big){const T=performance.now()/1000,few=RM.matches;
+ parts.push({kind:'ring',x,y,t0:T,life:big?.6:.35,r:(big?150:60)*k});
+ parts.push({kind:'fire',x,y,t0:T,life:big?.7:.3,r:(big?70:26)*k});
+ const n=few?(big?14:5):(big?70:20);
+ for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=(big?140:90+Math.random()*120)*k*(.4+Math.random());
+  parts.push({kind:'spark',x,y,vx:Math.cos(a)*v*(big?2.2:1),vy:Math.sin(a)*v*(big?2.2:1)-(big?80:20)*k,g:big?380*k:120*k,t0:T,life:.35+Math.random()*(big?.8:.35),r:(big?5:3)*k*(.6+Math.random()),c:FIRE[i%FIRE.length]})}
+ if(big)for(let i=0;i<(few?3:10);i++)parts.push({kind:'smoke',x:x+(Math.random()-.5)*50*k,y:y+(Math.random()-.5)*30*k,vx:(Math.random()-.5)*40*k,vy:-30*k-Math.random()*40*k,g:0,t0:T+.1+Math.random()*.2,life:1.1+Math.random()*.6,r:(18+Math.random()*18)*k});
+ if(!running&&!fxRaf)fxLoop()}
+function fxLoop(){fxRaf=0;draw();if(parts.length&&!running)fxRaf=requestAnimationFrame(fxLoop)}
+function drawParts(){if(!parts.length)return;const T=performance.now()/1000;parts=parts.filter(p=>T-p.t0<p.life);
+ cx.save();
+ for(const p of parts){const age=T-p.t0;if(age<0)continue;const k=age/p.life;
+  if(p.kind==='smoke'){cx.globalCompositeOperation='source-over';cx.globalAlpha=.45*(1-k);cx.fillStyle='#3a3340';cx.beginPath();cx.arc(p.x+p.vx*age,p.y+p.vy*age,p.r*(1+k*1.5),0,7);cx.fill();continue}
+  cx.globalCompositeOperation='lighter';
+  if(p.kind==='ring'){cx.globalAlpha=1-k;cx.strokeStyle='#ffd23f';cx.lineWidth=6*(1-k)+1;cx.beginPath();cx.ellipse(p.x,p.y,p.r*k,p.r*k*.6,0,0,7);cx.stroke()}
+  else if(p.kind==='fire'){const r=p.r*(.6+k*.9),gr=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);gr.addColorStop(0,'#fffbe6');gr.addColorStop(.35,'#ffd23f');gr.addColorStop(.7,'#ff6b4a');gr.addColorStop(1,'#ff3b3b00');cx.globalAlpha=1-k*k;cx.fillStyle=gr;cx.beginPath();cx.arc(p.x,p.y,r,0,7);cx.fill()}
+  else{cx.globalAlpha=1-k;cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x+p.vx*age,p.y+p.vy*age+.5*p.g*age*age,Math.max(.5,p.r*(1-k*.6)),0,7);cx.fill()}}
+ cx.restore()}
 let counting=false;
 function start(){
  if(paused)return resume();
@@ -569,7 +622,7 @@ function countdown(then){
 }
 let paused=false,pauseAt=0;
 function pause(){
- if(!running)return;running=false;if(!paused)pauseAt=performance.now();paused=true;cancelAnimationFrame(raf);
+ if(!running)return;running=false;engineStop();if(!paused)pauseAt=performance.now();paused=true;cancelAnimationFrame(raf);
  for(const n of notes)if(n.state===1)finish(n,1);// a message you were holding counts as read
  held=Array(L).fill(null);ptr.clear();kd.clear();pv=0;hud();draw();
  $('pause').hidden=true;
@@ -579,20 +632,21 @@ function pause(){
 }
 function resume(){
  if(!paused||counting)return;audio();$('over').hidden=true;$('quit').hidden=true;
- countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step)});
+ countdown(()=>{paused=false;t0+=performance.now()-pauseAt;lastTs=0;running=true;$('pause').hidden=false;raf=requestAnimationFrame(step);engineStart()});
 }
-function quit(){if(!paused)return;paused=false;$('quit').hidden=true;notes=[];showIntro()}
+function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;notes=[];showIntro()}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];parts=[];crashed=0;car=carX=Math.floor((L-1)/2);px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
- t0=performance.now();now=0;raf=requestAnimationFrame(step);
+ t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();
 }
 const WIN=.2;
 let lastTs=0;
 function step(ts){
  const dt=lastTs?Math.min(.05,(ts-lastTs)/1000):0;lastTs=ts;
  now=(ts-t0)/1000;schedule();
+ if(eng&&now-engT>.25){engT=now;eng.set((.8+SPEED*.08)*(1+Math.min(.7,now*.008)))}
  if(MODE==='race'){
   carX+=(car-carX)*Math.min(1,dt*16);
   for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
@@ -601,12 +655,12 @@ function step(ts){
   notes=notes.filter(n=>n.state<2&&pOf(n.t)<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
-  fireT-=dt;if(fireT<=0){fireT=.1;bullets.push({x:px,p:1.02})}
+  fireT-=dt;if(fireT<=0){fireT=.1;bullets.push({x:px,p:1.02});laser()}
   for(const b of bullets)b.p-=dt*1.9;
   for(const b of bullets){if(b.dead)continue;
    for(const n of notes){if(n.state)continue;const pn=pOf(n.t);
     if(Math.abs(b.x-n.lane)<.42&&b.p<=pn+.02&&b.p>=pn-.1){b.dead=1;n.hp--;n.flash=now;
-     if(n.hp<=0){n.state=2;n.keep=now+.2;read++;bump(n.lane);voice(n.lane,false);award(n.hp0*mult(),n.lane,n.hp0>2?'Shot down':'')}break}}}
+     if(n.hp<=0){n.state=2;n.keep=now;read++;bump(n.lane);boomS(false);{const q=proj(pn),g=geo();explodeAt(laneX(n.lane,q.s),q.y,Math.max(.35,q.s*1.4),false)}award(n.hp0*mult(),n.lane,n.hp0>2?'Shot down':'',1)}break}}}
   bullets=bullets.filter(b=>!b.dead&&b.p>-.02);
   for(const n of notes)if(!n.state&&pOf(n.t)>=1)return lose(n);
   notes=notes.filter(n=>n.state<2||n.keep>now);fx=fx.filter(f=>f.end>now);
@@ -656,7 +710,7 @@ board.addEventListener('pointerdown',e=>{
 });
 board.addEventListener('pointermove',e=>{if(running&&MODE==='shoot'&&(e.pointerType==='mouse'||ptr.has(e.pointerId))){const r=board.getBoundingClientRect();px=aimAt(e.clientX-r.left)}});
 board.addEventListener('pointerup',e=>{if(!swipe||running||counting)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)shiftMode(dx>0?1:-1)});
-function move(d){car=Math.max(0,Math.min(L-1,car+d))}
+function move(d){const c=car;car=Math.max(0,Math.min(L-1,car+d));if(c!==car&&eng)eng.rev()}
 function goMode(m){if(running||counting||paused||resultsT||m===MODE||!MODES.includes(m))return;const d=MODES.indexOf(m)-MODES.indexOf(MODE),b=$('board');
  b.classList.remove('slide-l','slide-r');void b.offsetWidth;b.classList.add(d>0?'slide-r':'slide-l');
  MODE=m;store.set('pr-mode',m);applySettings();showIntro()}
@@ -805,8 +859,9 @@ function draw(){
   if(n.flash&&now-n.flash<.08){cx.fillStyle='#ffffff88';rr(x,y,bw,bh,14*hp.s);cx.fill()}
   cx.globalAlpha=1;
  }
- if(MODE==='race')drawCar(g);
+ if(MODE==='race'&&!crashed)drawCar(g);
  if(MODE==='shoot'){cx.lineCap='round';for(const b of bullets){const q=proj(b.p),q2=proj(Math.min(1.05,b.p+.04)),bx=laneX(b.x,q.s),bx2=laneX(b.x,q2.s),w=Math.max(2,5*q.s);cx.strokeStyle='#8fd3ff55';cx.lineWidth=w*2.6;cx.beginPath();cx.moveTo(bx,q.y);cx.lineTo(bx2,q2.y);cx.stroke();cx.strokeStyle='#e8fbff';cx.lineWidth=w;cx.beginPath();cx.moveTo(bx,q.y);cx.lineTo(bx2,q2.y);cx.stroke()}cx.lineCap='butt';drawShooter(g)}
+ drawParts();
  // effects: rings at the hit line, labels and points that rise and fade
  for(const f of fx){const k=Math.min(1,(now-f.start)/(f.end-f.start)),x=laneX(f.lane,1),rise=RM.matches?0:k*34,y0=MODE==='piano'?g.hy:g.hy-30;
   cx.globalAlpha=Math.max(0,1-k);
@@ -822,6 +877,9 @@ function lose(n){
  $('pause').hidden=true;
  for(const x of notes)if(x.stopV){x.stopV();x.stopV=null}kd.clear();
  running=false;cancelAnimationFrame(raf);lost=n;pv=0;held=Array(L).fill(null);ptr.clear();draw();
+ engineStop();
+ if(MODE==='race'){const g=geo(),w=Math.min(g.lw*.55,64);crashed=1;boomS(true);explodeAt(laneX(carX,1),g.hy-w*1.5*.35,Math.max(.7,w/50),true)}
+ else if(MODE==='shoot'){boomS(false)}
  const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');
  if(!RM.matches){board.classList.remove('hit');void board.offsetWidth;board.classList.add('hit')}
  if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}
@@ -851,7 +909,7 @@ function countUp(el,to){if(RM.matches||to<=0){el.textContent=to;return}const t0=
  const f=ts=>{if(+el.dataset.gen!==my)return;const k=Math.min(1,(ts-t0)/d);el.textContent=Math.round(to*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;
  if(counting){counting=false;$('count').hidden=true;if(paused){running=true;pause();}else showIntro();return}
- if(running)pause()});
+ if(running)pause();engineStop()});
 $('play').addEventListener('click',()=>paused?resume():start());
 $('quit').addEventListener('click',quit);
 $('pause').addEventListener('click',pause);
@@ -866,7 +924,7 @@ function readHash(){
 }
 addEventListener('hashchange',readHash);
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m)goMode(b.dataset.m);else shiftMode(b.id==='mNext'?1:-1)});
-function boot(){$('snd').checked=SOUND;$('snd').addEventListener('change',e=>{SOUND=e.target.checked;store.set('pr-sound',SOUND?'1':'0');if(SOUND)audio()});applySettings();readHash();renderList();showIntro()}
+function boot(){$('snd').checked=SOUND;$('snd').addEventListener('change',e=>{SOUND=e.target.checked;store.set('pr-sound',SOUND?'1':'0');if(SOUND){audio();if(running)engineStart()}else engineStop()});applySettings();readHash();renderList();showIntro()}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
