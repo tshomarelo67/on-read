@@ -554,7 +554,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const TAG={piano:'Every message deserves your full attention. Every. Single. One.',race:'For once, ignoring messages is the whole point.',shoot:'Some messages were always going to get shot down.'};
 const HOW={
  piano:[['Do','Tap short messages as they reach the keys. Hold long ones until they are fully read.'],['Score','Perfect timing earns +1. Every 8 in a row raises your multiplier, up to x5. Letting go of a long one early costs its points. Stray taps or holding on too long break your streak.'],['Lose','Miss one and you’ve left them on read. Run over.']],
- race:[['Do','Messages come down the road in rows. Steer into a free lane before they reach you. Higher difficulty means more lanes and more messages per row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over.']],
+ race:[['Do','Messages come down the road in rows. Steer into a free lane before they reach you. Higher difficulty means more lanes and more messages per row.'],['Score','Every message you dodge scores, times your streak. Drive further forward for a bonus on each one.'],['Lose','Hit one and the run is over. Survive long enough and the seasons change.']],
  shoot:[['Do','Aim your ship. It fires on its own. Long messages take more hits.'],['Score','Bigger messages are worth more. Every 8 in a row raises your multiplier, up to x5.'],['Lose','Let one get past you and the run is over.']]};
 const VERDICT=[[0,'That wasn’t reading. That was a glance.'],[5,'Seen. Mostly.'],[15,'Respectable. Your friends would feel heard.'],[35,'You read more here than you do in real life.'],[70,'Put the phone down. Go outside. (After one more go.)'],[140,'Certified chat archivist. Seek help.']];
 let resultsT=0,bestCombo=0,lostT=0;
@@ -712,7 +712,7 @@ function resume(){
 function quit(){engineStop();if(!paused)return;paused=false;$('quit').hidden=true;if(score>0)lose(null);else{notes=[];showIntro()}}
 function begin(){
  applySettings();notes=[];fx=[];score=0;combo=0;bestCombo=0;lostT=0;read=0;idx=0;lap=0;nextT=MODE==='race'?.6+approach()*.6:1.2;laneFree=Array(L).fill(0);held=Array(L).fill(null);lost=null;
- recent=[];wave=null;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
+ recent=[];wave=null;lastSeason=-1;carRow=0;carPv=1;parts=[];crashed=0;car=carX=Math.floor((L-1)/2);lastGap=car;px=(L-1)/2;pv=0;bullets=[];fireT=0;lastTs=0;
  running=true;paused=false;$('over').hidden=true;$('pause').hidden=false;hud();
  t0=performance.now();now=0;raf=requestAnimationFrame(step);engineStart();nextQuip();
 }
@@ -730,10 +730,12 @@ function step(ts){
  now=(ts-t0)/1000;schedule();
  if(eng&&now-engT>.25){engT=now;eng.set((.8+SPEED*.08)*(1+Math.min(.7,now*.008)))}
  if(MODE==='race'){
-  carX+=(car-carX)*Math.min(1,dt*16);carPv+=(carP()-carPv)*Math.min(1,dt*12);
+  carX+=(car-carX)*Math.min(1,dt*22);carPv+=(carP()-carPv)*Math.min(1,dt*12);
   for(const n of notes){if(n.state)continue;const p=pOf(n.t),c=n.lane+(n.span-1)/2;
-   if(p>carPv-.06&&p<carPv+.03&&Math.abs(carX-c)<n.span/2+.22)return lose(n);
+   if(p>carPv-.035&&p<carPv+.02&&Math.abs(carX-c)<n.span/2+.1)return lose(n);
+   if(p<carPv+.02&&p>carPv-.035)n.near=1;
    if(p>=carPv+.03){n.state=2;n.keep=now;read++;bump(n.lane);award(mult()+carRow,n.lane+(n.span-1)/2,'',1)}}
+  {const se=season();if(se!==lastSeason){if(lastSeason>=0)fx.push({lane:(L-1)/2,start:now,end:now+1.6,label:SEASONS[se].name,big:1,noRing:1});lastSeason=se}}
   notes=notes.filter(n=>n.state<2&&pOf(n.t)<1.3);draw();raf=requestAnimationFrame(step);return}
  if(MODE==='shoot'){
   px=Math.max(-.3,Math.min(L-.7,px+pv*dt));
@@ -857,6 +859,50 @@ function drawCar(g){// top-down racer, our own drawing
  cx.fillStyle='#fff6c2';cx.beginPath();cx.arc(-w*.26,-h*.44,w*.07,0,7);cx.arc(w*.26,-h*.44,w*.07,0,7);cx.fill();
  cx.restore();
 }
+// ---- Dodge: a full highway with streetlights, through the four seasons (our own drawing) ----
+const SEASONS=[
+ {name:'Summer',sky:['#2f6fd0','#9fd3ff','#ffe3a3'],ground:['#4caf50','#2e7d32'],fog:'#cfe8ff',lamp:.35,fall:null},
+ {name:'Autumn',sky:['#5b3a7a','#e07a5f','#f6bd60'],ground:['#b5651d','#7a3b12'],fog:'#f2c492',lamp:.6,fall:['#e76f51','#f4a261','#c1440e','#ffb703']},
+ {name:'Winter',sky:['#1d2b4a','#53698f','#b8c7d9'],ground:['#eef3f8','#c4d1df'],fog:'#dfe8f2',lamp:1,fall:['#ffffff']},
+ {name:'Spring',sky:['#4a90d9','#b8e1ff','#ffd9ec'],ground:['#8bd17c','#5aa84c'],fog:'#e9f7ff',lamp:.4,fall:['#ffb7d5','#ffffff','#ffc8e1']}];
+const SEASON_LEN=30;let lastSeason=-1;
+function season(){return Math.floor((running||lost?now:0)/SEASON_LEN)%4}
+function hx(c){const n=parseInt(c.slice(1),16);return [n>>16&255,n>>8&255,n&255]}
+function mix(a,b,k){const x=hx(a),y=hx(b);return 'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*k)).join(',')+')'}
+const FALL=Array.from({length:70},(_,i)=>({x:Math.random(),y:Math.random(),v:.04+Math.random()*.08,w:Math.random()*6.28,r:1.5+Math.random()*3}));
+function drawHighway(g){
+ const t=running||lost?now:0,si=season(),S=SEASONS[si],P=SEASONS[(si+3)%4],k=Math.min(1,(t%SEASON_LEN)/2.5),blend=(a,b)=>t<SEASON_LEN&&si===0?b:mix(a,b,k);
+ const far=proj(0);
+ // sky
+ const sk=cx.createLinearGradient(0,0,0,far.y);S.sky.forEach((c,i)=>sk.addColorStop(i/(S.sky.length-1),blend(P.sky[i],c)));cx.fillStyle=sk;cx.fillRect(0,0,W,far.y+1);
+ // far hills
+ cx.fillStyle=blend(P.ground[1],S.ground[1]);cx.beginPath();cx.moveTo(0,far.y);for(let x=0;x<=W;x+=W/12)cx.lineTo(x,far.y-8-10*Math.abs(Math.sin(x*.013+1.7)));cx.lineTo(W,far.y);cx.fill();
+ // ground
+ const gr=cx.createLinearGradient(0,far.y,0,H);gr.addColorStop(0,blend(P.fog,S.fog));gr.addColorStop(.25,blend(P.ground[0],S.ground[0]));gr.addColorStop(1,blend(P.ground[1],S.ground[1]));cx.fillStyle=gr;cx.fillRect(0,far.y,W,H-far.y);
+ // road reaches the bottom of the board
+ let pb=1;while(proj(pb).y<H+30&&pb<4)pb+=.05;const nb=proj(pb),ed=.45;
+ const road=cx.createLinearGradient(0,far.y,0,H);road.addColorStop(0,'#6b6b78');road.addColorStop(.2,'#3d3d47');road.addColorStop(1,'#2a2a31');
+ cx.fillStyle=road;cx.beginPath();cx.moveTo(laneX(-.5-ed,far.s),far.y);cx.lineTo(laneX(L-.5+ed,far.s),far.y);cx.lineTo(laneX(L-.5+ed,nb.s),nb.y);cx.lineTo(laneX(-.5-ed,nb.s),nb.y);cx.fill();
+ const quad=(l0,l1,p0,p1)=>{const a=proj(p0),b=proj(p1);cx.beginPath();cx.moveTo(laneX(l0,a.s),a.y);cx.lineTo(laneX(l1,a.s),a.y);cx.lineTo(laneX(l1,b.s),b.y);cx.lineTo(laneX(l0,b.s),b.y);cx.fill()};
+ // solid edge lines
+ cx.fillStyle='#f4f4f4';quad(-.5-.04,-.5+.02,0,pb);quad(L-.5-.02,L-.5+.04,0,pb);
+ // moving lane dashes
+ const flow=chat?t/approach():0,step=.16;
+ cx.fillStyle='#ffffffd0';for(let i=1;i<L;i++)for(let d=-1;d<pb/step+1;d++){const p0=((d*step+flow)%step+step)%step+d*step;if(p0<0||p0>pb)continue;quad(i-.5-.025,i-.5+.025,p0,Math.min(pb,p0+step*.45))}
+ // streetlights on both shoulders, from far to near
+ const lampOn=S.lamp,pole=[];for(let d=-1;d<pb/.3+1;d++){const p0=((d*.3+flow)%.3+.3)%.3+d*.3;if(p0>0&&p0<pb)pole.push(p0)}
+ pole.sort((a,b)=>a-b);
+ for(const p0 of pole){const q=proj(p0),h=170*q.s,w=Math.max(1,4*q.s);
+  for(const side of [-1,1]){const bx=laneX(side<0?-.5-ed-.25:L-.5+ed+.25,q.s),arm=side*-34*q.s,top=q.y-h;
+   cx.strokeStyle='#5c5f6b';cx.lineWidth=w;cx.beginPath();cx.moveTo(bx,q.y);cx.lineTo(bx,top);cx.lineTo(bx+arm,top+6*q.s);cx.stroke();
+   const lx=bx+arm,ly=top+8*q.s,gl=cx.createRadialGradient(lx,ly,0,lx,ly,60*q.s);gl.addColorStop(0,`rgba(255,226,150,${.55*lampOn})`);gl.addColorStop(1,'rgba(255,226,150,0)');
+   cx.fillStyle=gl;cx.beginPath();cx.arc(lx,ly,60*q.s,0,7);cx.fill();cx.fillStyle='#fff3c4';cx.beginPath();cx.arc(lx,ly,Math.max(1,3.5*q.s),0,7);cx.fill()}}
+ // falling leaves, snow or petals
+ if(S.fall&&!RM.matches){const T=performance.now()/1000;cx.save();
+  FALL.forEach((f,i)=>{const y=((f.y+T*f.v)%1)*H,x=((f.x+Math.sin(T*.8+f.w)*.03)%1)*W;cx.globalAlpha=t<SEASON_LEN&&si===0?0:k*.9;cx.fillStyle=S.fall[i%S.fall.length];
+   if(si===2){cx.beginPath();cx.arc(x,y,f.r*.8,0,7);cx.fill()}else{cx.save();cx.translate(x,y);cx.rotate(T*2+f.w);cx.beginPath();cx.ellipse(0,0,f.r*1.4,f.r*.7,0,0,7);cx.fill();cx.restore()}});
+  cx.restore()}
+}
 // deep-space backdrop for Blast: our own stars, nebulas and planet
 const STARS=Array.from({length:160},(_,i)=>{const r=k=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};return {x:r(1),y:r(2),z:.2+r(3)*.8,t:r(4)*6.28}});
 function drawSpace(g){
@@ -889,7 +935,7 @@ function drawShooter(g){// a small spaceship, our own drawing
 function draw(){
  board.classList.toggle('playing',running||counting);
  if(!W)return;const g=geo();
- if(MODE==='shoot')drawSpace(g);else{
+ if(MODE==='shoot')drawSpace(g);else if(MODE==='race')drawHighway(g);else{
  const th=THEMES[chat&&THEMES[chat.app]?chat.app:'demo'];
  const bg=cx.createLinearGradient(0,0,0,H);th.bg.forEach((c,i)=>bg.addColorStop(i/(th.bg.length-1),c));
  cx.fillStyle=bg;cx.fillRect(0,0,W,H);
